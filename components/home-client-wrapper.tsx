@@ -1,398 +1,159 @@
 'use client';
 
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { motion, AnimatePresence, useMotionValue, useTransform, animate } from 'framer-motion';
-import { LessonFormV2 } from '@/components/lesson-form-v2';
-import { LessonTable } from '@/components/lesson-table';
-import { Modal } from '@/components/ui/modal';
-import { Lesson } from '@/types/lesson';
-import { SparkyMascot, SparkyMessage } from '@/components/sparky-mascot';
-import { CompactStreak } from '@/components/gamification/streak-tracker';
-import { PlayfulButton, FloatingActionButton } from '@/components/ui/playful-button';
-import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { SearchInput } from '@/components/ui/search-input';
-import { EducationalBackground } from '@/components/ui/educational-background';
-import Link from 'next/link';
-import { Plus, Sparkles, Star, Rocket } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { LessonPage } from '@/types/lesson';
+import { mergeLessons, subscribeToLessons } from '@/lib/db/lessons-client';
+import { useMarks } from '@/lib/marks';
+import { Hero } from './hero';
+import { PostcardForm } from './postcard-form';
+import { LessonCard } from './lesson-card';
+import { Sparky } from './sparky';
+import { SearchInput } from './ui/search-input';
 
-interface HomeClientWrapperProps {
-  initialLessons: Lesson[];
-}
+export function HomeClientWrapper({ firstPage }: { firstPage: LessonPage }) {
+  const router = useRouter();
+  const [lessons, setLessons] = useState(firstPage.lessons);
+  const [query, setQuery] = useState('');
+  const [retrying, setRetrying] = useState<ReadonlySet<string>>(new Set());
+  const [cursor, setCursor] = useState(firstPage.nextCursor);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-export function HomeClientWrapper({ initialLessons }: HomeClientWrapperProps) {
-  const [lessons, setLessons] = useState<Lesson[]>(initialLessons);
-  const [mounted, setMounted] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [showWelcome, setShowWelcome] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
-  const [isScrolled, setIsScrolled] = useState(false);
+  // 0 until mounted so server and client markup agree; then ticks so stuck lessons surface.
+  const [now, setNow] = useState(0);
 
-  // Refs for smooth scrolling
-  const searchSectionRef = useRef<HTMLDivElement>(null);
-  const lessonsSectionRef = useRef<HTMLDivElement>(null);
-
-  // Mock user data - Replace with real data from your auth/database
-  const [streakCount] = useState(5);
-
-  // Debounce search query for better performance (300ms delay)
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearchQuery(searchQuery);
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
-  // Filter lessons based on debounced search query (memoized for performance)
-  const filteredLessons = useMemo(() => {
-    if (!debouncedSearchQuery.trim()) {
-      return lessons;
-    }
-
-    const query = debouncedSearchQuery.toLowerCase().trim();
-    return lessons.filter((lesson) => {
-      const titleMatch = lesson.title.toLowerCase().includes(query);
-      const outlineMatch = lesson.outline.toLowerCase().includes(query);
-      const typeMatch = lesson.lesson_type?.toLowerCase().includes(query);
-
-      return titleMatch || outlineMatch || typeMatch;
-    });
-  }, [lessons, debouncedSearchQuery]);
+  useEffect(() => setLessons((prev) => mergeLessons(prev, firstPage.lessons)), [firstPage]);
 
   useEffect(() => {
-    if (process.env.NODE_ENV === 'development') {
-      console.log('[HomeClientWrapper] Component mounting');
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(
+    () =>
+      subscribeToLessons(
+        (lesson) => setLessons((prev) => mergeLessons(prev, [lesson])),
+        (id) => setLessons((prev) => prev.filter((lesson) => lesson.id !== id)),
+      ),
+    [],
+  );
+
+  const fetchPage = useCallback(async (params: Record<string, string>, signal?: AbortSignal): Promise<LessonPage> => {
+    const response = await fetch(`/api/lessons?${new URLSearchParams(params)}`, { signal });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(body.error || 'The lessons could not be loaded.');
+    return body;
+  }, []);
+
+  const loadMore = async () => {
+    if (!cursor) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const page = await fetchPage({ before: cursor });
+      setLessons((prev) => mergeLessons(prev, page.lessons));
+      setCursor(page.nextCursor);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoading(false);
     }
-    setMounted(true);
+  };
 
-    // Hide welcome message after 5 seconds
-    const timer = setTimeout(() => setShowWelcome(false), 5000);
-
-    return () => {
-      if (process.env.NODE_ENV === 'development') {
-        console.log('[HomeClientWrapper] Component unmounting');
+  // While older lessons are still on the server, searching has to ask there too.
+  const marks = useMarks();
+  const postmarked = lessons.filter((lesson) => marks[lesson.id]).length;
+  const search = query.trim();
+  const searchServer = !!search && !!cursor;
+  useEffect(() => {
+    if (!searchServer) return;
+    const abort = new AbortController();
+    const timer = setTimeout(async () => {
+      setError(null);
+      try {
+        const page = await fetchPage({ q: search }, abort.signal);
+        setLessons((prev) => mergeLessons(prev, page.lessons));
+      } catch (err) {
+        if (!abort.signal.aborted) setError((err as Error).message);
       }
+    }, 300);
+    return () => {
       clearTimeout(timer);
+      abort.abort();
     };
-  }, []);
+  }, [search, searchServer, fetchPage]);
 
-  // Sync lessons state when initialLessons changes (e.g., when navigating back)
-  useEffect(() => {
-    if (process.env.NODE_ENV === 'development') {
-      console.log('[HomeClientWrapper] Syncing with new initialLessons prop:', initialLessons.length, 'lessons');
+  const refresh = useCallback(() => router.refresh(), [router]);
+
+  const handleRetry = useCallback(async (id: string) => {
+    setError(null);
+    setRetrying((prev) => new Set(prev).add(id));
+    try {
+      const response = await fetch(`/api/lessons/${id}/retry`, { method: 'POST' });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error || 'The lesson could not be retried.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'The lesson could not be retried.');
+    } finally {
+      setRetrying((prev) => new Set([...prev].filter((x) => x !== id)));
+      router.refresh();
     }
-    setLessons(initialLessons);
-  }, [initialLessons]);
+  }, [router]);
 
-  // Scroll detection for Sparky animation
-  useEffect(() => {
-    const handleScroll = () => {
-      const scrollThreshold = 200; // Pixels to scroll before triggering animation
-      setIsScrolled(window.scrollY > scrollThreshold);
-    };
-
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const handleLessonCreated = useCallback(() => {
-    // Real-time subscription will automatically update the lessons list
-  }, []);
-
-  // Smooth scroll to search section with offset for sticky header
-  const scrollToSearch = useCallback(() => {
-    if (searchSectionRef.current) {
-      const headerOffset = 150; // Account for sticky header + extra viewport space
-      const elementPosition = searchSectionRef.current.getBoundingClientRect().top;
-      const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
-
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: 'smooth'
-      });
-    }
-  }, []);
-
-  // Smooth scroll to search section when exploring lessons
-  const scrollToLessons = useCallback(() => {
-    // Scroll to search section instead of lessons section
-    // This brings search to the top and lessons are visible below
-    scrollToSearch();
-  }, [scrollToSearch]);
-
-  if (!mounted) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-purple-50 via-pink-50 to-blue-50 py-12 px-4">
-        <div className="max-w-7xl mx-auto">
-          <div className="animate-pulse space-y-8">
-            <div className="h-32 bg-gray-200 rounded-3xl" />
-            <div className="h-64 bg-gray-200 rounded-3xl" />
-            <div className="h-96 bg-gray-200 rounded-3xl" />
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const shown = useMemo(() => {
+    const q = search.toLowerCase();
+    return q ? lessons.filter((l) => [l.title, l.outline, l.lesson_type].some((s) => s?.toLowerCase().includes(q))) : lessons;
+  }, [lessons, search]);
 
   return (
     <>
-      {/* Fixed Educational Background */}
-      <EducationalBackground />
+      <main id="main-content">
+        <Hero>
+          <PostcardForm onPosted={refresh} />
+        </Hero>
 
-      <main id="main-content" className="min-h-screen relative">
-        {/* Navigation Header - Sticky */}
-        <motion.header
-          initial={{ y: -20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          className="sticky top-0 z-50 py-6 bg-gradient-to-r from-purple-50/95 via-pink-50/95 to-blue-50/95 dark:from-gray-900/95 dark:via-gray-900/95 dark:to-gray-900/95 backdrop-blur-md border-b border-purple-200/50 dark:border-purple-800/50 shadow-sm"
-        >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between">
-              {/* Logo & Brand with Sparky */}
-              <Link href="/" className="flex items-center gap-3 group">
-                <AnimatePresence mode="wait">
-                  {isScrolled ? (
-                    <motion.div
-                      key="sparky"
-                      initial={{ scale: 0, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0, opacity: 0 }}
-                      transition={{ duration: 0.3, ease: 'easeOut' }}
-                      className="w-14 h-14 flex items-center justify-center"
-                    >
-                      <SparkyMascot emotion="happy" size="sm" />
-                    </motion.div>
-                  ) : (
-                    <motion.div
-                      key="sparkles"
-                      initial={{ scale: 0.8, opacity: 0 }}
-                      animate={{ scale: 1, opacity: 1 }}
-                      exit={{ scale: 0.8, opacity: 0 }}
-                      transition={{ duration: 0.3 }}
-                      whileHover={{ rotate: 360, scale: 1.1 }}
-                      className="w-14 h-14 bg-gradient-to-br from-purple-500 via-pink-500 to-blue-500 rounded-2xl flex items-center justify-center shadow-playful"
-                    >
-                      <Sparkles className="w-8 h-8 text-white" />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-                <div>
-                  <h1 className="text-2xl md:text-3xl font-display font-bold bg-gradient-rainbow bg-clip-text text-transparent">
-                    Spark
-                  </h1>
-                  <p className="text-xs md:text-sm text-gray-600 dark:text-gray-400 font-medium">
-                    Ignite Learning ✨
-                  </p>
-                </div>
-              </Link>
-
-              {/* Right Side - Streak, Theme Toggle & CTA */}
-              <div className="flex items-center gap-3">
-                <CompactStreak streakCount={streakCount} />
-
-                <ThemeToggle />
-
-                <PlayfulButton
-                  variant="playful"
-                  size="md"
-                  icon={<Plus className="w-5 h-5" />}
-                  onClick={() => setIsModalOpen(true)}
-                  className="hidden md:inline-flex"
-                >
-                  New Lesson
-                </PlayfulButton>
-
-                <PlayfulButton
-                  variant="playful"
-                  size="sm"
-                  onClick={() => setIsModalOpen(true)}
-                  className="md:hidden"
-                >
-                  <Plus className="w-5 h-5" />
-                </PlayfulButton>
-              </div>
+        <section className="wrap py-14 lg:py-20">
+          <div className="flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <h2 className="text-5xl sm:text-6xl">Your collection</h2>
+              <p className="mt-1 text-muted" aria-live="polite">
+                {search ? `${shown.length} found` : `${lessons.length}${cursor ? '+' : ''} ${lessons.length === 1 ? 'lesson' : 'lessons'}${postmarked ? `, ${postmarked} postmarked` : ''}`}
+              </p>
             </div>
+            {lessons.length > 0 && <SearchInput value={query} onChange={setQuery} />}
           </div>
-        </motion.header>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Hero Section */}
-          <section className="py-12 md:py-16">
-            <div className="max-w-5xl mx-auto">
-              {/* Sparky in Hero - Always visible */}
-              <motion.div
-                initial={{ scale: 0, rotate: -180 }}
-                animate={{ scale: 1, rotate: 0 }}
-                transition={{ type: 'spring', stiffness: 200, delay: 0.2 }}
-                className="flex justify-center mb-8"
-              >
-                <SparkyMascot emotion="excited" size="xl" />
-              </motion.div>
+          {error && <p role="alert" className="mt-6 rounded-lg bg-bad-soft p-4 font-semibold text-bad">{error}</p>}
 
-              {/* Hero Text */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4 }}
-                className="text-center space-y-6"
-              >
-                <h2 className="heading-kid-hero text-gray-900 dark:text-white">
-                  Your{' '}
-                  <span className="bg-gradient-to-r from-purple-600 via-pink-600 to-orange-500 bg-clip-text text-transparent">
-                    Amazing
-                  </span>
-                  {' '}Learning Adventure Starts Here!
-                </h2>
-
-                <p className="text-kid-body text-gray-700 dark:text-gray-300 max-w-2xl mx-auto">
-                  Create interactive lessons on any topic you love! Math, science, history, or even dinosaurs!
-                  Let's make learning fun together! 🎉
-                </p>
-
-                {/* CTA Buttons */}
-                <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
-                  <PlayfulButton
-                    variant="playful"
-                    size="lg"
-                    icon={<Rocket className="w-6 h-6" />}
-                    onClick={() => setIsModalOpen(true)}
-                  >
-                    Start Learning Now!
-                  </PlayfulButton>
-
-                  <PlayfulButton
-                    variant="outline"
-                    size="lg"
-                    icon={<Star className="w-6 h-6" />}
-                    onClick={scrollToLessons}
-                  >
-                    Explore Lessons
-                  </PlayfulButton>
-                </div>
-              </motion.div>
+          {shown.length > 0 ? (
+            <div className="mt-10 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 lg:grid-cols-5 lg:gap-x-8">
+              {shown.map((lesson) => (
+                <LessonCard key={lesson.id} lesson={lesson} mark={marks[lesson.id]} now={now} isRetrying={retrying.has(lesson.id)} onRetry={handleRetry} />
+              ))}
             </div>
-          </section>
-
-          {/* Welcome Message with Sparky */}
-          <AnimatePresence>
-            {showWelcome && lessons.length === 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                className="max-w-3xl mx-auto mb-12"
-              >
-                <SparkyMessage
-                  emotion="happy"
-                  message="Hey there, friend! I'm Sparky, your learning buddy! 🌟 Ready to create your first awesome lesson? Just click the button above and tell me what you want to learn about!"
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Search Section - Sticky */}
-          {lessons.length > 0 && (
-            <motion.section
-              ref={searchSectionRef}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.8 }}
-              className="sticky top-24 z-40 mb-12 py-4"
-            >
-              <div className="max-w-2xl mx-auto">
-                <div onFocus={scrollToSearch}>
-                  <SearchInput
-                    value={searchQuery}
-                    onChange={setSearchQuery}
-                    placeholder="Search lessons by title, topic, or type..."
-                    className="w-full"
-                  />
-                </div>
-
-                {/* Search Results Count */}
-                {debouncedSearchQuery && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="mt-4 text-center"
-                  >
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    {filteredLessons.length === 0 ? (
-                      <span className="flex items-center justify-center gap-2">
-                        <span>😢</span>
-                        <span>No lessons found matching "{debouncedSearchQuery}"</span>
-                      </span>
-                    ) : (
-                      <span className="flex items-center justify-center gap-2">
-                        <span>✨</span>
-                        <span>
-                          Found {filteredLessons.length} {filteredLessons.length === 1 ? 'lesson' : 'lessons'} matching "{debouncedSearchQuery}"
-                        </span>
-                      </span>
-                    )}
-                  </p>
-                </motion.div>
-              )}
+          ) : (
+            <div className="mt-10 flex flex-wrap items-center gap-8 rounded-2xl border-2 border-dashed border-line p-8 sm:p-12">
+              <Sparky mood="thinking" className="h-32" />
+              <div className="min-w-0 flex-1 basis-64">
+                <h3 className="text-2xl">{search ? <>Nothing matches “{search}”</> : 'No stamps here yet'}</h3>
+                <p className="mt-2 text-muted">
+                  {search ? 'Try a shorter word, or the topic you first wrote.' : 'Post your first lesson above and it will arrive here as a stamp.'}
+                </p>
               </div>
-            </motion.section>
+            </div>
           )}
 
-          {/* Main Content - Lessons Section */}
-          <section ref={lessonsSectionRef} className="pb-20">
-            <LessonTable initialLessons={filteredLessons} />
-          </section>
-
-          {/* Footer */}
-          <motion.footer
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1 }}
-            className="border-t border-purple-200/50 dark:border-purple-800/50 py-8 mt-12"
-          >
-            <div className="flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-gray-600 dark:text-gray-400">
-              <p className="flex items-center gap-2 font-medium">
-                <Sparkles className="w-4 h-4 text-purple-500" />
-                Made with ❤️ by AI
-              </p>
-              <div className="flex items-center gap-6">
-                <Link
-                  href="/about"
-                  className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors font-medium"
-                >
-                  About
-                </Link>
-                <Link
-                  href="/help"
-                  className="hover:text-purple-600 dark:hover:text-purple-400 transition-colors font-medium"
-                >
-                  Help
-                </Link>
-              </div>
-            </div>
-          </motion.footer>
-        </div>
+          {cursor && !search && (
+            <button type="button" onClick={loadMore} disabled={loading} className="btn btn-quiet mx-auto mt-12 flex">
+              {loading ? 'Loading' : 'Show older lessons'}
+            </button>
+          )}
+        </section>
       </main>
-
-      {/* Floating Action Button for Mobile */}
-      <div className="md:hidden">
-        <FloatingActionButton
-          position="bottom-right"
-          icon={<Plus className="w-6 h-6" />}
-          onClick={() => setIsModalOpen(true)}
-          aria-label="Create new lesson"
-        >
-          New
-        </FloatingActionButton>
-      </div>
-
-      {/* Modal */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} size="xl">
-        <LessonFormV2
-          onLessonCreated={handleLessonCreated}
-          onSubmit={() => setIsModalOpen(false)}
-        />
-      </Modal>
     </>
   );
 }

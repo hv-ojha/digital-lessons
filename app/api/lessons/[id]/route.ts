@@ -1,31 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { serverError } from '@/lib/api';
 import { getLesson } from '@/lib/db/lessons-server';
 
-/**
- * GET /api/lessons/[id] - Get a specific lesson by ID
- */
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+/** GET /api/lessons/[id] */
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const { id } = await params;
-
-    const lesson = await getLesson(id);
-
-    if (!lesson) {
-      return NextResponse.json(
-        { error: 'Lesson not found' },
-        { status: 404 }
-      );
-    }
-
-    return NextResponse.json(lesson);
+    const lesson = await getLesson((await params).id);
+    return lesson ? NextResponse.json(lesson) : NextResponse.json({ error: 'Lesson not found' }, { status: 404 });
   } catch (error) {
-    console.error('Error fetching lesson:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch lesson' },
-      { status: 500 }
-    );
+    return serverError('lesson_read_failed', error);
   }
 }

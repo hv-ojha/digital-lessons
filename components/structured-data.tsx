@@ -5,6 +5,9 @@
  * and rich search results in Google, Bing, and other search engines.
  */
 
+/** Escapes < so a title containing </script> cannot end the tag. */
+const toScriptJson = (schema: object) => JSON.stringify(schema).replace(/</g, '\\u003c');
+
 interface OrganizationSchemaProps {
   url: string;
 }
@@ -16,7 +19,7 @@ export function OrganizationSchema({ url }: OrganizationSchemaProps) {
     name: 'Spark',
     alternateName: 'Spark Education',
     url,
-    logo: `${url}/logo.png`,
+    logo: `${url}/icon-512.png`,
     description: 'AI-powered educational platform designed for Indian students and teachers',
     address: {
       '@type': 'PostalAddress',
@@ -36,7 +39,7 @@ export function OrganizationSchema({ url }: OrganizationSchemaProps) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: toScriptJson(schema) }}
     />
   );
 }
@@ -52,20 +55,12 @@ export function WebsiteSchema({ url }: WebsiteSchemaProps) {
     name: 'Spark',
     url,
     description: 'AI-powered educational platform for Indian students and teachers',
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: {
-        '@type': 'EntryPoint',
-        urlTemplate: `${url}/search?q={search_term_string}`,
-      },
-      'query-input': 'required name=search_term_string',
-    },
   };
 
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: toScriptJson(schema) }}
     />
   );
 }
@@ -112,7 +107,7 @@ export function LessonSchema({
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: toScriptJson(schema) }}
     />
   );
 }
@@ -139,70 +134,7 @@ export function BreadcrumbSchema({ items }: BreadcrumbSchemaProps) {
   return (
     <script
       type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-    />
-  );
-}
-
-interface CourseSchemaProps {
-  name: string;
-  description: string;
-  provider: string;
-}
-
-export function CourseSchema({ name, description, provider }: CourseSchemaProps) {
-  const schema = {
-    '@context': 'https://schema.org',
-    '@type': 'Course',
-    name,
-    description,
-    provider: {
-      '@type': 'Organization',
-      name: provider,
-    },
-    educationalLevel: 'All Levels',
-    inLanguage: 'en-IN',
-    isAccessibleForFree: true,
-    hasCourseInstance: {
-      '@type': 'CourseInstance',
-      courseMode: 'online',
-      courseWorkload: 'PT30M', // 30 minutes
-    },
-  };
-
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
-    />
-  );
-}
-
-interface FAQSchemaProps {
-  faqs: Array<{
-    question: string;
-    answer: string;
-  }>;
-}
-
-export function FAQSchema({ faqs }: FAQSchemaProps) {
-  const schema = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faqs.map(faq => ({
-      '@type': 'Question',
-      name: faq.question,
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: faq.answer,
-      },
-    })),
-  };
-
-  return (
-    <script
-      type="application/ld+json"
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+      dangerouslySetInnerHTML={{ __html: toScriptJson(schema) }}
     />
   );
 }

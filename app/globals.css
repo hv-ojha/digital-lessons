@@ -1,626 +1,214 @@
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Baloo+2:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    /* Kid-Friendly Font Variables */
-    --font-display: 'Baloo 2', 'Poppins', sans-serif;
-    --font-body: 'Inter', 'Nunito', system-ui, sans-serif;
-    --font-primary: 'Fredoka', 'Quicksand', sans-serif;
-
-    /* Sophisticated Neutral Base */
-    --background: 0 0% 99%;
-    --foreground: 220 13% 13%;
-
-    /* Card & Elevated Surfaces */
-    --card: 0 0% 100%;
-    --card-foreground: 220 13% 13%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 220 13% 13%;
-
-    /* Refined Primary - Sophisticated Slate */
-    --primary: 220 13% 13%;
-    --primary-foreground: 0 0% 98%;
-
-    /* Subtle Secondary - Warm Neutral */
-    --secondary: 210 11% 96%;
-    --secondary-foreground: 220 13% 13%;
-
-    /* Muted Elements */
-    --muted: 210 11% 96%;
-    --muted-foreground: 220 9% 46%;
-
-    /* Refined Accent - Sophisticated Blue-Gray */
-    --accent: 214 32% 91%;
-    --accent-foreground: 220 13% 13%;
-
-    /* Semantic Colors */
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 98%;
-    --success: 142 71% 45%;
-    --success-foreground: 0 0% 98%;
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 98%;
-    --info: 199 89% 48%;
-    --info-foreground: 0 0% 98%;
-
-    /* Refined Borders & Inputs */
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 220 13% 13%;
-
-    /* Subtle Chart Colors */
-    --chart-1: 214 59% 58%;
-    --chart-2: 173 58% 48%;
-    --chart-3: 220 13% 26%;
-    --chart-4: 38 92% 62%;
-    --chart-5: 199 89% 58%;
-
-    /* Refined Radius */
-    --radius: 0.75rem;
-
-    /* ========================================
-       ENHANCED GRADIENTS FOR DUAL AUDIENCE
-       ======================================== */
-
-    /* Achievement & Success Gradients - WCAG AA Compliant */
-    --gradient-achievement: linear-gradient(135deg, #D97706 0%, #EA580C 100%);
-    --gradient-success-sparkle: linear-gradient(135deg, #059669 0%, #10B981 100%);
-    --gradient-trophy: linear-gradient(135deg, #D97706 0%, #F59E0B 50%, #FCD34D 100%);
-
-    /* Learning & Progress Gradients - WCAG AA Compliant */
-    --gradient-progress: linear-gradient(90deg, #2563EB 0%, #7C3AED 50%, #DB2777 100%);
-    --gradient-energy: linear-gradient(135deg, #7C3AED 0%, #A78BFA 50%, #C084FC 100%);
-    --gradient-curiosity: linear-gradient(135deg, #2563EB 0%, #60A5FA 100%);
-
-    /* Parent Trust Gradients - WCAG AA Compliant */
-    --gradient-trust: linear-gradient(135deg, #1E40AF 0%, #0891B2 100%);
-    --gradient-professional: linear-gradient(135deg, #475569 0%, #64748B 100%);
-    --gradient-safety: linear-gradient(135deg, #047857 0%, #059669 100%);
-
-    /* Celebration Gradients - WCAG AA Compliant */
-    --gradient-celebration: linear-gradient(135deg, #DC2626 0%, #F59E0B 25%, #059669 50%, #2563EB 75%, #7C3AED 100%);
-    --gradient-rainbow: linear-gradient(90deg, #DC2626 0%, #EA580C 15%, #D97706 30%, #059669 50%, #0891B2 65%, #7C3AED 80%, #DB2777 100%);
-
-    /* Engagement Gradients for Kids - WCAG AA Compliant */
-    --gradient-magic: linear-gradient(135deg, #7C3AED 0%, #DB2777 50%, #2563EB 100%);
-    --gradient-sunshine: linear-gradient(135deg, #F59E0B 0%, #EA580C 50%, #DC2626 100%);
-    --gradient-ocean: linear-gradient(135deg, #0891B2 0%, #0284C7 50%, #2563EB 100%);
-    --gradient-forest: linear-gradient(135deg, #059669 0%, #10B981 50%, #34D399 100%);
-    --gradient-sunset: linear-gradient(135deg, #D97706 0%, #EA580C 50%, #DB2777 100%);
-
-    /* Elevation & Depth */
-    --elevation-1: 0 1px 3px rgba(0, 0, 0, 0.08);
-    --elevation-2: 0 4px 12px rgba(0, 0, 0, 0.1);
-    --elevation-3: 0 8px 24px rgba(0, 0, 0, 0.12);
-    --elevation-float: 0 12px 40px rgba(0, 0, 0, 0.15);
-    --elevation-playful: 0 10px 25px -5px rgba(124, 58, 237, 0.3), 0 8px 10px -6px rgba(219, 39, 119, 0.2);
-    --elevation-playful-lg: 0 20px 40px -10px rgba(124, 58, 237, 0.4), 0 15px 20px -8px rgba(219, 39, 119, 0.3);
-
-    /* Brand Colors - WCAG AA Compliant */
-    --color-brand-purple: #7C3AED;
-    --color-brand-blue: #2563EB;
-    --color-brand-indigo: #4F46E5;
-    --color-accent-yellow: #D97706;
-    --color-accent-orange: #EA580C;
-    --color-accent-pink: #DB2777;
-    --color-semantic-green: #059669;
-    --color-semantic-teal: #0D9488;
-    --color-semantic-lime: #65A30D;
-
-    /* Spacing System */
-    --spacing-comfortable: 1.5rem;
-    --spacing-generous: 2.5rem;
+    /* 60% paper, 30% navy, 10% orange. Stamp inks live in components/stamp.tsx. */
+    --paper: 244 244 242;
+    --surface: 255 255 255;
+    --ink: 31 43 77;
+    --muted: 84 94 122;
+    --line: 214 217 224;
+    --field: 31 43 77;
+    --accent: 247 148 29;
+    --good: 24 107 68;
+    --good-soft: 225 242 231;
+    --bad: 176 42 34;
+    --bad-soft: 251 230 226;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    color-scheme: light;
   }
 
   .dark {
-    /* Sophisticated Dark Base */
-    --background: 220 13% 8%;
-    --foreground: 210 11% 96%;
-
-    /* Elevated Dark Surfaces */
-    --card: 220 13% 11%;
-    --card-foreground: 210 11% 96%;
-    --popover: 220 13% 11%;
-    --popover-foreground: 210 11% 96%;
-
-    /* Dark Primary - Refined Light */
-    --primary: 210 11% 96%;
-    --primary-foreground: 220 13% 13%;
-
-    /* Dark Secondary - Subtle Elevation */
-    --secondary: 220 13% 16%;
-    --secondary-foreground: 210 11% 96%;
-
-    /* Dark Muted */
-    --muted: 220 13% 16%;
-    --muted-foreground: 220 9% 64%;
-
-    /* Dark Accent - Sophisticated Blue-Gray */
-    --accent: 214 32% 24%;
-    --accent-foreground: 210 11% 96%;
-
-    /* Dark Semantic Colors */
-    --destructive: 0 62.8% 45%;
-    --destructive-foreground: 210 11% 96%;
-    --success: 142 71% 40%;
-    --success-foreground: 210 11% 96%;
-    --warning: 38 92% 55%;
-    --warning-foreground: 220 13% 13%;
-    --info: 199 89% 55%;
-    --info-foreground: 220 13% 13%;
-
-    /* Dark Borders & Inputs */
-    --border: 220 13% 20%;
-    --input: 220 13% 20%;
-    --ring: 210 11% 71%;
-
-    /* Dark Chart Colors */
-    --chart-1: 214 59% 65%;
-    --chart-2: 173 58% 55%;
-    --chart-3: 220 13% 76%;
-    --chart-4: 38 92% 68%;
-    --chart-5: 199 89% 65%;
+    --paper: 14 21 42;
+    --surface: 35 46 84;
+    --ink: 241 243 248;
+    --muted: 172 181 205;
+    --line: 68 81 122;
+    --field: 21 30 58;
+    --accent: 247 148 29;
+    --good: 134 218 170;
+    --good-soft: 24 60 54;
+    --bad: 255 164 150;
+    --bad-soft: 74 36 48;
+    color-scheme: dark;
   }
-}
 
-@layer base {
-  * {
-    @apply border-border;
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
   }
+
   body {
-    @apply bg-background text-foreground antialiased;
-    font-feature-settings: "rlig" 1, "calt" 1;
-  }
-}
-
-@layer components {
-  /* Typography Hierarchy */
-  .text-display {
-    @apply text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight;
-    line-height: 1.1;
-  }
-
-  .text-heading-1 {
-    @apply text-4xl md:text-5xl font-bold tracking-tight;
-    line-height: 1.2;
-  }
-
-  .text-heading-2 {
-    @apply text-3xl md:text-4xl font-semibold tracking-tight;
-    line-height: 1.25;
-  }
-
-  .text-heading-3 {
-    @apply text-2xl md:text-3xl font-semibold;
-    line-height: 1.3;
-  }
-
-  .text-heading-4 {
-    @apply text-xl md:text-2xl font-medium;
-    line-height: 1.4;
-  }
-
-  .text-body-large {
-    @apply text-lg leading-relaxed;
-  }
-
-  .text-body {
-    @apply text-base leading-relaxed;
-  }
-
-  .text-body-small {
-    @apply text-sm leading-relaxed;
-  }
-
-  /* Sophisticated Card Styles */
-  .card-elegant {
-    @apply bg-card border border-border/50 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 p-8;
-  }
-
-  .card-elevated {
-    @apply bg-card border border-border/50 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300 p-8 md:p-10 lg:p-12;
-  }
-
-  /* Refined Button Variants */
-  .btn-glass {
-    @apply bg-background/80 backdrop-blur-sm border border-border/50 hover:bg-accent/50 transition-all duration-200;
-  }
-
-  /* Smooth Animations */
-  .animate-slide-up {
-    animation: slideUp 0.4s ease-out;
-  }
-
-  .animate-fade-in {
-    animation: fadeIn 0.3s ease-in;
-  }
-
-  .animate-scale-in {
-    animation: scaleIn 0.3s ease-out;
-  }
-
-  /* Focus States */
-  .focus-ring {
-    @apply focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background;
-  }
-
-  /* Status Indicators */
-  .status-dot {
-    @apply inline-block w-2 h-2 rounded-full;
-  }
-
-  .status-dot-pulse {
-    @apply status-dot animate-pulse;
-  }
-}
-
-@layer utilities {
-  /* Smooth Scrolling */
-  .scroll-smooth {
-    scroll-behavior: smooth;
-  }
-
-  /* Text Balance for Headings */
-  .text-balance {
-    text-wrap: balance;
-  }
-
-  /* Glass Effect */
-  .glass-effect {
-    backdrop-filter: blur(12px) saturate(180%);
-    background-color: rgba(255, 255, 255, 0.75);
-  }
-
-  .dark .glass-effect {
-    background-color: rgba(17, 24, 39, 0.75);
-  }
-
-  /* Gradient Text */
-  .gradient-text {
-    @apply bg-clip-text text-transparent;
-    background-image: linear-gradient(135deg, hsl(214 59% 58%), hsl(173 58% 48%));
-  }
-
-  .dark .gradient-text {
-    background-image: linear-gradient(135deg, hsl(214 59% 68%), hsl(173 58% 60%));
-  }
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes scaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/* ===================================
-   KID-FRIENDLY DESIGN SYSTEM ENHANCEMENTS
-   =================================== */
-
-/* Smooth Scrolling */
-html {
-  scroll-behavior: smooth;
-}
-
-/* Reduced Motion Support for Accessibility */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
-/* Focus Visible (Modern Browsers) - WCAG AA Compliant */
-:focus-visible {
-  outline: 2px solid var(--color-brand-purple);
-  outline-offset: 2px;
-  border-radius: 0.375rem;
-}
-
-/* Custom Scrollbar - Kid-Friendly - WCAG AA Compliant */
-::-webkit-scrollbar {
-  width: 12px;
-}
-
-::-webkit-scrollbar-track {
-  background: hsl(var(--muted));
-  border-radius: 10px;
-}
-
-::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--color-brand-purple), var(--color-accent-pink));
-  border-radius: 10px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, #5B21B6, #9F1239);
-}
-
-/* Utility Classes for Kid-Friendly Design */
-@layer utilities {
-  /* 3D Perspective for Card Flips */
-  .perspective-1000 {
-    perspective: 1000px;
-  }
-
-  .preserve-3d {
-    transform-style: preserve-3d;
-  }
-
-  .backface-hidden {
-    backface-visibility: hidden;
-  }
-
-  .rotate-y-180 {
-    transform: rotateY(180deg);
-  }
-
-  /* Animated Gradient Backgrounds */
-  .animate-gradient {
-    background-size: 200% 200%;
-    animation: gradient 3s ease infinite;
-  }
-
-  /* Screen Reader Only (Accessibility) */
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border-width: 0;
-  }
-
-  .sr-only:focus {
-    position: static;
-    width: auto;
-    height: auto;
-    padding: inherit;
-    margin: inherit;
-    overflow: visible;
-    clip: auto;
-    white-space: normal;
-  }
-
-  /* Playful Shadow Effects - Using Brand Colors */
-  .shadow-playful {
-    box-shadow: var(--elevation-playful);
-  }
-
-  .shadow-playful-lg {
-    box-shadow: var(--elevation-playful-lg);
-  }
-
-  /* Gradient Text Effects - WCAG AA Compliant */
-  .gradient-text-magic {
-    @apply bg-clip-text text-transparent;
-    background-image: var(--gradient-magic);
-  }
-
-  .gradient-text-sunshine {
-    @apply bg-clip-text text-transparent;
-    background-image: var(--gradient-sunshine);
-  }
-
-  .gradient-text-rainbow {
-    @apply bg-clip-text text-transparent;
-    background-image: var(--gradient-rainbow);
-  }
-}
-
-/* Component Classes for Kid-Friendly Elements */
-@layer components {
-  /* Playful Button Base */
-  .btn-playful {
-    @apply relative inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold transition-all duration-200 transform active:scale-95 hover:scale-105 hover:-translate-y-1 shadow-lg hover:shadow-xl;
-  }
-
-  /* Floating Animation for Interactive Elements */
-  .float-animate {
-    animation: float 3s ease-in-out infinite;
-  }
-
-  /* Wiggle on Hover */
-  .wiggle-hover:hover {
-    animation: wiggle 0.5s ease-in-out;
-  }
-
-  /* Bounce on Click */
-  .bounce-click:active {
-    animation: bounceIn 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-  }
-
-  /* Card with Playful Hover Effect */
-  .card-playful {
-    @apply bg-white dark:bg-gray-800 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 overflow-hidden transform hover:-translate-y-2 hover:scale-105;
-  }
-
-  /* Progress Bar Playful */
-  .progress-playful {
-    @apply relative h-4 bg-gray-200 rounded-full overflow-hidden shadow-inner;
-  }
-
-  .progress-fill {
-    @apply absolute h-full rounded-full transition-all duration-1000 ease-out;
-    background: var(--gradient-progress);
-  }
-
-  /* Badge Styles */
-  .badge-playful {
-    @apply inline-flex items-center gap-2 px-4 py-2 rounded-full font-semibold shadow-lg text-sm;
-  }
-
-  .badge-achievement {
-    @apply badge-playful text-white;
-    background: var(--gradient-achievement);
-  }
-
-  .badge-streak {
-    @apply badge-playful text-white;
-    background: var(--gradient-sunshine);
-  }
-
-  .badge-level {
-    @apply badge-playful text-white;
-    background: var(--gradient-magic);
-  }
-
-  /* Quiz Option Button - WCAG AA Compliant */
-  .quiz-option {
-    @apply w-full p-4 rounded-xl border-2 border-border text-left transition-all duration-200 flex items-center gap-4 transform hover:scale-105 hover:translate-x-1;
-    --tw-border-opacity: 1;
-  }
-
-  .quiz-option:hover {
-    border-color: var(--color-brand-purple);
-    background-color: hsl(var(--accent));
-  }
-
-  .quiz-option-correct {
-    @apply quiz-option;
-    border-color: var(--color-semantic-green);
-    background-color: hsl(var(--success) / 0.1);
-  }
-
-  .quiz-option-wrong {
-    @apply quiz-option;
-    border-color: hsl(var(--destructive));
-    background-color: hsl(var(--destructive) / 0.1);
-  }
-
-  /* Enhanced Typography for Dual Audience */
-  .heading-kid-hero {
-    font-family: var(--font-display);
-    font-size: clamp(2rem, 5vw, 4rem);
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
-  }
-
-  .text-kid-body {
-    font-family: 'Nunito', sans-serif;
-    font-size: clamp(1rem, 2vw, 1.125rem);
-    line-height: 1.7;
-    letter-spacing: 0.01em;
-  }
-
-  .heading-parent {
-    font-family: var(--font-body);
-    font-size: clamp(1.5rem, 3vw, 2.5rem);
-    font-weight: 600;
-    letter-spacing: -0.025em;
-  }
-
-  .text-parent-body {
-    font-family: var(--font-body);
-    font-size: 1rem;
+    @apply bg-paper text-ink font-body antialiased;
+    font-size: 17px;
     line-height: 1.6;
-    color: hsl(220, 13%, 28%);
   }
 
-  /* Enhanced Card Styles with Elevation System */
-  .card-enhanced {
-    @apply bg-card rounded-2xl p-6 md:p-8 lg:p-10;
-    box-shadow: var(--elevation-2);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  h1, h2, h3 {
+    @apply font-display;
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
 
-  .card-enhanced:hover {
-    box-shadow: var(--elevation-3);
-    transform: translateY(-4px);
+  /* Devanagari conjuncts break when letters are tracked or lines are tight. */
+  :lang(hi) { letter-spacing: 0 !important; line-height: 1.5 !important; }
+
+  button, a { touch-action: manipulation; }
+  button { -webkit-user-select: none; user-select: none; }
+
+  :focus-visible {
+    outline: 3px solid rgb(var(--accent));
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  .wrap { @apply mx-auto w-full max-w-[1240px] px-5 md:px-8; }
+
+  .btn {
+    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg px-5 font-semibold;
+    transition: transform 140ms var(--ease-out), background-color 140ms ease, opacity 140ms ease;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .btn:disabled { @apply cursor-not-allowed opacity-50; }
+  .btn-primary { background: rgb(var(--accent)); color: #1f2b4d; }
+  .btn-quiet { @apply border-2 border-line bg-surface text-ink; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:hover:not(:disabled) { background: #ffa83d; }
+    .btn-quiet:hover:not(:disabled) { border-color: rgb(var(--ink)); }
   }
 
-  .card-elevated-float {
-    @apply bg-card rounded-3xl p-8 md:p-10;
-    box-shadow: var(--elevation-float);
+  .panel { @apply rounded-2xl bg-surface p-5 md:p-8; }
+
+  /* Perforated paper: holes tile around a solid centre. */
+  .stamp {
+    --r: 4px;
+    padding: calc(2.4 * var(--r));
+    background:
+      radial-gradient(var(--r), #0000 98%, #fffdf7) round calc(-1.5 * var(--r)) calc(-1.5 * var(--r)) / calc(3 * var(--r)) calc(3 * var(--r)),
+      linear-gradient(#fffdf7 0 0) no-repeat 50% / calc(100% - 3 * var(--r)) calc(100% - 3 * var(--r));
+    filter: drop-shadow(0 1px 2px rgb(16 24 48 / 0.28));
+    color: #1f2b4d;
   }
 
-  /* Gradient Background Utilities */
-  .bg-gradient-achievement {
-    background: var(--gradient-achievement);
+  /* Floats over the scene in any light. */
+  .pill { @apply inline-flex min-h-[44px] items-center gap-2 rounded-full font-semibold; background: #fffdf7; color: #1f2b4d; box-shadow: 0 2px 10px rgb(16 24 48 / 0.16); }
+
+  /* The paper you read from. */
+  .letter { @apply relative rounded-3xl bg-surface p-5 shadow-letter sm:p-9; }
+  .letter-arrive { animation: arrive 460ms var(--ease-out) 220ms both; }
+
+  /* A yellow platform board on two posts. */
+  .board {
+    @apply relative z-[1] inline-block max-w-full rounded-lg px-6 py-2.5 font-display text-xl font-semibold sm:text-2xl;
+    background: #f4c430; color: #1c1c1c; border: 4px solid #1c1c1c; line-height: 1.25;
+    margin-bottom: 1.6rem;
+    animation: arrive 420ms var(--ease-out) 420ms both;
+  }
+  .board::before, .board::after { content: ''; position: absolute; z-index: -1; top: 100%; width: 10px; height: 2.6rem; background: #1c1c1c; }
+  .board::before { left: 14%; }
+  .board::after { right: 14%; }
+
+  .flash-face { @apply relative flex min-h-[300px] flex-col items-center justify-center gap-5 overflow-hidden rounded-3xl p-6 text-center shadow-letter sm:min-h-[340px] sm:p-10; }
+
+  .airmail {
+    background: repeating-linear-gradient(-55deg, #e2472f 0 16px, #fffdf7 16px 28px, #12708f 28px 44px, #fffdf7 44px 56px);
   }
 
-  .bg-gradient-progress {
-    background: var(--gradient-progress);
-  }
+  .prose > * + * { margin-top: 0.8em; }
+  .prose ul { list-style: disc; padding-left: 1.3em; }
+  .prose ol { list-style: decimal; padding-left: 1.3em; }
+  .prose a { text-decoration: underline; text-underline-offset: 3px; }
+  .prose code { @apply rounded bg-paper px-1.5 py-0.5 text-[0.9em]; }
+  .prose pre { @apply overflow-x-auto rounded-lg bg-paper p-4; }
+  .prose table { display: block; overflow-x: auto; }
+  .prose th, .prose td { @apply border border-line px-3 py-2 text-left; }
 
-  .bg-gradient-trust {
-    background: var(--gradient-trust);
+  .flip { perspective: 1400px; }
+  .flip-inner {
+    display: grid;
+    transform-style: preserve-3d;
+    transition: transform 420ms var(--ease-out);
   }
+  .flip[data-flipped='true'] .flip-inner { transform: rotateY(180deg); }
+  .flip-face { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .flip-back { transform: rotateY(180deg); }
 
-  .bg-gradient-celebration {
-    background: var(--gradient-celebration);
+  /* The one big moment: the postmark lands on the stamp. */
+  .postmark-land { animation: land 320ms var(--ease-out) 180ms both; }
+  .lift { transition: transform 200ms var(--ease-out); }
+  @media (hover: hover) and (pointer: fine) {
+    .group:hover .lift { transform: translateY(-4px); }
   }
+  .rise { animation: rise 420ms var(--ease-out) var(--delay, 0ms) both; }
+}
 
-  .bg-gradient-magic {
-    background: var(--gradient-magic);
-  }
+@keyframes land {
+  from { opacity: 0; transform: rotate(-4deg) scale(1.35); }
+  to { opacity: 1; transform: rotate(-12deg) scale(1); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(28px); } }
+@keyframes fade { from { opacity: 0; } }
 
-  .bg-gradient-sunshine {
-    background: var(--gradient-sunshine);
-  }
+/* ---- The journey: an illustrated world that moves only between stops. ---- */
+.hero { --land: clamp(300px, 62svh, 640px); position: relative; overflow: hidden; background: #a9d6e5; color: #1f2b4d; }
+.dark .hero { background: #1b2748; color: #fffdf7; }
+.hero-scene { position: absolute; inset: auto 0 0; height: var(--land); --travel: 2800ms; }
+.hero-scene .scene { --travel: 2800ms; }
+.hero-scene .scene-train { left: 24%; }
+/* Rising behind the hills; nothing drifts behind the words. */
+.hero-scene .scene-cloud, .hero-scene .scene-stars { display: none; }
+.hero-scene .scene-moon { left: 36cqw; top: 30cqh; }
+.hero-scene .scene-sun { left: 4cqw; top: 20cqh; }
+.world { --scene: clamp(250px, 42svh, 460px); position: relative; min-height: 100svh; overflow-x: clip; background: rgb(var(--paper)); }
+.world-dawn { position: absolute; inset: 0; background: #f6cfae; transition: opacity 600ms linear; }
+.world-scene { position: absolute; inset: 0 0 auto; height: var(--scene); transition: transform 1300ms cubic-bezier(0.65, 0, 0.25, 1); }
+.world[data-platform='true'] .world-scene { transform: translate3d(0, calc(100svh - var(--scene)), 0); }
+.world[data-platform='false'] .world-dawn { opacity: 0; transition-delay: 900ms; }
+/* Phones on their side: give the words the room. */
+@media (max-height: 520px) {
+  .world { --scene: max(130px, 38svh); }
+  .platform-title { font-size: 1.4rem; -webkit-line-clamp: 2; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+  .platform-title ~ div { margin-top: 0.75rem; }
+  .platform-title + p, .platform-stamp { display: none; }
+}
+.scene { position: absolute; inset: 0; overflow: hidden; container-type: size; background: #f6cfae; --travel: 1400ms; --ease-travel: cubic-bezier(0.65, 0, 0.25, 1); }
+.scene-sky, .scene-stars { position: absolute; inset: 0; width: 100%; transition: opacity var(--travel) linear; }
+.scene-stars { height: 42%; }
+.scene-sun, .scene-moon { position: absolute; left: 0; top: 0; border-radius: 50%; height: 24cqh; width: 24cqh; background: #fff3d6; transition: transform var(--travel) var(--ease-travel), opacity var(--travel) linear; }
+.scene-moon { left: 72cqw; top: 10cqh; height: 17cqh; width: 17cqh; background: #fff3d6; box-shadow: inset -2.6cqh -1.4cqh 0 #e6d6ad; }
+.scene-strip { position: absolute; bottom: 0; left: 0; height: max(100%, 15cqw); transition: transform var(--travel) var(--ease-travel); }
+.scene-layer { display: block; height: 100%; width: auto; max-width: none; }
+.scene-train { position: absolute; left: 50%; bottom: 12.6%; width: min(118cqh, 92cqw); transform: translateX(-50%); overflow: visible; }
+.scene-wheel, .scene-puff { transform-box: fill-box; transform-origin: center; }
+.scene-puff { opacity: 0; }
+.scene[data-travelling='true'] .scene-wheel { animation: wheel 700ms linear infinite; }
+.scene[data-travelling='true'] .scene-puff { animation: puff 900ms var(--ease-out) infinite; }
+.scene[data-travelling='true'] .scene-strip { will-change: transform; }
+@keyframes wheel { to { transform: rotate(360deg); } }
+@keyframes puff { 0% { opacity: 0; transform: translate(0, 0) scale(0.5); } 25% { opacity: 0.9; } 100% { opacity: 0; transform: translate(-90px, -46px) scale(1.7); } }
 
-  .bg-gradient-ocean {
-    background: var(--gradient-ocean);
-  }
+@media (prefers-reduced-motion: reduce) {
+  .rise, .postmark-land, .letter-arrive, .board { animation: fade 200ms ease both; }
+  .flip-inner, .lift, .btn { transition: none; }
+  .btn:active:not(:disabled) { transform: none; }
+  .group:hover .lift { transform: none; }
+  .animate-spin { animation-duration: 3s; }
+  .scene-strip, .scene-sun, .world-scene { transition: none; }
+  .scene[data-travelling='true'] .scene-wheel, .scene[data-travelling='true'] .scene-puff { animation: none; }
+}
 
-  .bg-gradient-forest {
-    background: var(--gradient-forest);
-  }
-
-  .bg-gradient-rainbow {
-    background: var(--gradient-rainbow);
-  }
-
-  /* Elevation Utilities */
-  .elevation-1 {
-    box-shadow: var(--elevation-1);
-  }
-
-  .elevation-2 {
-    box-shadow: var(--elevation-2);
-  }
-
-  .elevation-3 {
-    box-shadow: var(--elevation-3);
-  }
-
-  .elevation-float {
-    box-shadow: var(--elevation-float);
-  }
+/* ---- The stamp flies from the collection into its lesson, and back. ---- */
+::view-transition-group(.morph) { animation-duration: 520ms; animation-timing-function: cubic-bezier(0.65, 0, 0.25, 1); z-index: 1; }
+::view-transition-old(.morph), ::view-transition-new(.morph) { height: 100%; width: 100%; object-fit: contain; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }

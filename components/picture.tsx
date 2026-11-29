@@ -1,0 +1,135 @@
+import type { PictureName } from '@/types/diagram';
+
+const N = '#1f2b4d', R = '#e2472f', B = '#12708f', G = '#2f7d4f', M = '#4fae6d', L = '#b9dc8a', Y = '#f4b223', O = '#f7941d', C = '#fff3d6', P = '#e88fa2', S = '#a9d6e5', W = '#8a5a3c', T = '#c99a6b', X = '#8b93a8';
+
+const rays = (n: number, d: string, stroke: string, w = 5) =>
+  Array.from({ length: n }, (_, i) => <path key={i} transform={`rotate(${(360 / n) * i} 50 50)`} d={d} stroke={stroke} strokeWidth={w} strokeLinecap="round" />);
+const turn = (n: number, el: React.ReactNode, at = '50 50') => Array.from({ length: n }, (_, i) => <g key={i} transform={`rotate(${(360 / n) * i} ${at})`}>{el}</g>);
+const eye = (x: number, y: number, r = 3) => <><circle cx={x} cy={y} r={r * 1.7} fill={C} /><circle cx={x} cy={y} r={r} fill={N} /></>;
+const wheel = (x: number, y: number, r: number) => <><circle cx={x} cy={y} r={r} fill={N} /><circle cx={x} cy={y} r={r * 0.45} fill={C} /></>;
+
+/** Hand-drawn in the same flat inks as the stamps. 100 by 100, no text, readable at 48px. */
+const ART: Record<PictureName, React.ReactNode> = {
+  // sky and earth
+  sun: <><circle cx="50" cy="50" r="22" fill={Y} />{rays(12, 'M50 18V9', Y, 6)}</>,
+  moon: <path d="M64 12a40 40 0 1 0 24 56A34 34 0 0 1 64 12z" fill={Y} />,
+  star: <path d="m50 8 12 27 30 3-22 20 6 30-26-15-26 15 6-30L8 38l30-3z" fill={Y} />,
+  cloud: <path d="M28 76a20 20 0 0 1-2-40 26 26 0 0 1 49-4 22 22 0 0 1 1 44z" fill={S} />,
+  rain: <><path d="M28 56a18 18 0 0 1-2-36 25 25 0 0 1 48-3 20 20 0 0 1 1 39z" fill={S} /><path d="m30 66-6 16m20-16-6 22m22-22-6 16m20-16-6 22" stroke={B} strokeWidth="6" strokeLinecap="round" /></>,
+  snow: <>{turn(6, <path d="M50 50V10m0 14-9-8m9 8 9-8" stroke={B} strokeWidth="5" strokeLinecap="round" fill="none" />)}<circle cx="50" cy="50" r="6" fill={S} /></>,
+  wind: <path d="M10 38h48a11 11 0 1 0-11-11M10 54h66a12 12 0 1 1-12 12M10 70h32a10 10 0 1 1-10 10" stroke={B} strokeWidth="7" strokeLinecap="round" fill="none" />,
+  lightning: <path d="M58 6 22 56h22l-8 38 42-54H54z" fill={Y} stroke={N} strokeWidth="3" strokeLinejoin="round" />,
+  rainbow: <>{[[40, R], [32, Y], [24, G], [16, B]].map(([r, c]) => <path key={c} d={`M${50 - +r} 70a${r} ${r} 0 0 1 ${+r * 2} 0`} stroke={c as string} strokeWidth="8" fill="none" />)}<path d="M4 78a10 10 0 0 1 4-18 12 12 0 0 1 20 4 8 8 0 0 1 0 14zm66 0a10 10 0 0 1 4-18 12 12 0 0 1 20 4 8 8 0 0 1 0 14z" fill={C} stroke={S} strokeWidth="2" /></>,
+  mountain: <><path d="M4 86 40 22l22 38 12-16 24 42z" fill={B} /><path d="M40 22 28 43l8-3 6 6 6-7 5 4z" fill={C} /><path d="m74 44-6 8 6 2 6-1z" fill={C} /></>,
+  volcano: <><path d="M6 90 36 40h28l30 50z" fill={W} /><path d="M36 40h28l7 12-8 12-7-10-7 18-8-20-8 8-4-8z" fill={R} /><path d="M50 36q-6-14 0-26m-12 22q-12-6-10-18m34 18q12-6 10-18" stroke={O} strokeWidth="6" strokeLinecap="round" fill="none" /></>,
+  sea: <><path d="M4 44q12-12 23 0t23 0 23 0 23 0v44H4z" fill={B} /><path d="M4 62q12-10 23 0t23 0 23 0 23 0M4 76q12-10 23 0t23 0 23 0 23 0" stroke={S} strokeWidth="4" fill="none" /></>,
+  river: <><path d="M4 30h92v60H4z" fill={M} /><path d="M58 30q-34 14-14 28T26 90h40q18-18-2-32t14-28z" fill={B} /><path d="M58 44q-10 8 0 14M50 70q-6 8-8 14" stroke={S} strokeWidth="3" strokeLinecap="round" fill="none" /></>,
+  island: <><path d="M6 66h88v22H6z" fill={B} /><path d="M18 70q32-26 64 0z" fill={Y} /><path d="M50 58q-2-18 6-34" stroke={W} strokeWidth="5" fill="none" /><path d="M56 26q-18-10-28 2 18 0 28-2 18-12 28 2-18 2-28-2-4-14-18-14 4 12 18 14z" fill={G} /></>,
+  soil: <><path d="M8 40h84v50H8z" fill={W} /><path d="M8 40h84v12H8z" fill={G} /><g fill={T}><circle cx="26" cy="66" r="5" /><circle cx="56" cy="74" r="7" /><circle cx="78" cy="62" r="4" /><circle cx="38" cy="82" r="3" /></g></>,
+  rock: <><path d="m14 84 8-34 24-24 26 8 16 30-4 20z" fill={X} /><path d="m46 26 6 26-30 12 0-14zm6 26 34 12-14-30z" fill="#aab1c2" /></>,
+  fire: <><path d="M50 6q4 20 18 32t12 30a30 30 0 0 1-60 0q0-16 10-26 2 10 8 12 0-28 12-48z" fill={R} /><path d="M50 44q14 14 14 28a14 14 0 0 1-28 0q0-12 14-28z" fill={Y} /></>,
+  water: <><path d="M50 8q30 36 30 54a30 30 0 0 1-60 0Q20 44 50 8z" fill={B} /><path d="M34 60a17 17 0 0 0 12 18" stroke={S} strokeWidth="6" strokeLinecap="round" fill="none" /></>,
+  earth: <><circle cx="50" cy="50" r="40" fill={B} /><path d="M26 22q18-4 22 8t-8 16-8 18-14 0-6-24 14-18zm38 22q14-6 22 2 2 16-8 28-10 4-14-8t0-22z" fill={M} /><path d="M20 30q14-18 34-20" stroke={S} strokeWidth="4" strokeLinecap="round" fill="none" opacity=".6" /></>,
+  planet: <><circle cx="50" cy="50" r="26" fill={O} /><path d="M26 42q24 8 48 0M25 56q26 8 50 0" stroke={R} strokeWidth="5" fill="none" /><path d="M24 58Q2 70 8 76q12 8 52-12t36-32q-2-8-20-2" stroke={N} strokeWidth="5" fill="none" strokeLinecap="round" /></>,
+  rocket: <><path d="M50 4q22 22 20 54H30Q28 26 50 4z" fill={C} stroke={N} strokeWidth="3" /><path d="M50 4q10 10 15 22H35Q40 14 50 4z" fill={R} /><circle cx="50" cy="40" r="8" fill={B} stroke={N} strokeWidth="3" /><path d="M30 46 16 68l14-4zm40 0 14 22-14-4z" fill={R} /><path d="M36 60h28l-6 14H42z" fill={N} /><path d="m42 76 8 20 8-20z" fill={Y} /></>,
+  satellite: <><path d="M4 40h28v20H4zm64 0h28v20H68z" fill={B} stroke={N} strokeWidth="3" /><path d="M18 40v20m64-20v20" stroke={S} strokeWidth="3" /><path d="M36 36h28v28H36z" fill={Y} stroke={N} strokeWidth="3" /><path d="M32 50h4m28 0h4M50 64v12" stroke={N} strokeWidth="4" /><path d="M38 76h24q-4 12-12 12t-12-12z" fill={X} /></>,
+  // plants
+  seed: <><path d="M50 10q32 26 26 54-8 24-26 24T24 64Q18 36 50 10z" fill={W} /><path d="M38 40q-6 14 0 28" stroke={T} strokeWidth="6" strokeLinecap="round" fill="none" /></>,
+  sprout: <><path d="M14 78h72v14H14z" fill={W} /><path d="M50 78V46" stroke={G} strokeWidth="6" /><path d="M50 50Q22 52 16 24q30-2 34 26zm0-6q2-28 36-28-2 30-36 28z" fill={M} /></>,
+  roots: <><path d="M10 30h80v62H10z" fill={W} /><path d="M50 30V4" stroke={G} strokeWidth="6" /><path d="M50 16Q34 16 30 2q18 0 20 14zm0-2q4-14 20-14-2 16-20 14z" fill={M} /><path d="M50 30v50m0-40Q34 50 26 70m24-22q16 8 24 26M50 60q-10 8-12 22m12-16q10 8 12 18" stroke={C} strokeWidth="5" strokeLinecap="round" fill="none" /></>,
+  leaf: <><path d="M14 86Q6 26 86 12 90 84 30 82z" fill={M} /><path d="M12 92Q36 50 70 30M36 60l-2-22m16 8 22 4M28 72l26 2" stroke={G} strokeWidth="4" strokeLinecap="round" fill="none" /></>,
+  flower: <><path d="M50 56v38" stroke={G} strokeWidth="6" /><path d="M50 82q-18 0-22-16 18 0 22 16z" fill={M} />{turn(6, <ellipse cx="50" cy="20" rx="11" ry="16" fill={P} />, '50 38')}<circle cx="50" cy="38" r="10" fill={Y} /></>,
+  tree: <><path d="M43 56h14v36H43z" fill={W} /><circle cx="50" cy="36" r="28" fill={G} /><circle cx="30" cy="48" r="18" fill={M} /><circle cx="70" cy="48" r="18" fill={M} /><circle cx="50" cy="28" r="16" fill={M} /></>,
+  palm: <><path d="M46 92q-4-36 8-60l8 4q-10 24-6 56z" fill={W} /><path d="M58 34Q36 14 12 30q24-4 46 4zm0 0Q62 8 90 12 72 16 58 34zm0 0q20-10 36 12-18-12-36-12zm0 0Q34 36 24 58q12-18 34-24z" fill={G} /></>,
+  crop: <>{[28, 50, 72].map((x) => <g key={x}><path d={`M${x} 92V30`} stroke={G} strokeWidth="4" />{[18, 32, 46].map((y) => <path key={y} d={`M${x} ${y + 12}q-12-2-12-14 10 2 12 14zm0 0q12-2 12-14-10 2-12 14z`} fill={Y} />)}<path d={`M${x} 20q-6-8 0-16 6 8 0 16z`} fill={Y} /></g>)}</>,
+  // fruit and vegetables
+  apple: <><path d="M50 30q-20-12-32 4-8 20 6 44 12 18 26 8 14 10 26-8 14-24 6-44-12-16-32-4z" fill={R} /><path d="M50 30q-2-12 4-20" stroke={W} strokeWidth="5" fill="none" strokeLinecap="round" /><path d="M54 20q10-14 24-8-8 14-24 8z" fill={M} /></>,
+  mango: <><path d="M60 14q30 10 26 42T50 90 12 64Q10 44 32 34T60 14z" fill={Y} /><path d="M60 14q30 10 26 42-18-8-24-22t-2-20z" fill={R} opacity=".7" /><path d="M60 16q4-10 14-12-2 12-14 12z" fill={G} /></>,
+  banana: <><path d="M20 14q4 46 36 60 20 8 34-2-6 18-32 18Q18 86 12 22z" fill={Y} /><path d="m12 22 2-10 8 0-2 8zm78 50 4 4-4 4z" fill={W} /><path d="M18 30q6 40 46 52" stroke={O} strokeWidth="4" fill="none" /></>,
+  orange: <><circle cx="50" cy="56" r="34" fill={O} /><path d="M50 24q8-14 24-12-6 14-24 12z" fill={G} /><path d="M30 44q6-10 16-12" stroke={C} strokeWidth="5" strokeLinecap="round" fill="none" /></>,
+  grapes: <>{[[34, 38], [50, 38], [66, 38], [42, 52], [58, 52], [34, 54], [66, 54], [50, 66], [42, 68], [58, 68], [50, 82]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="10" fill="#7a3b52" stroke={P} strokeWidth="2" />)}<path d="M50 30V12" stroke={W} strokeWidth="5" /><path d="M52 20q10-14 26-6-8 16-26 6z" fill={M} /></>,
+  coconut: <><circle cx="50" cy="52" r="38" fill={W} /><circle cx="50" cy="52" r="29" fill={C} /><circle cx="50" cy="52" r="18" fill={S} /></>,
+  carrot: <><path d="M36 30h28q4 30-14 64Q32 60 36 30z" fill={O} /><path d="M38 46h12m-8 14h14m-10 14h8" stroke={R} strokeWidth="4" strokeLinecap="round" /><path d="M50 30Q36 24 34 6q12 4 16 16 0-14 4-18 6 6 4 18 8-12 14-12-2 16-22 20z" fill={G} /></>,
+  tomato: <><ellipse cx="50" cy="58" rx="38" ry="32" fill={R} /><path d="M50 30 34 20l4 12-18 2 18 8 12-6 12 6 18-8-18-2 4-12z" fill={G} /></>,
+  potato: <><path d="M20 34q20-22 48-10 24 14 18 40T50 88 12 66q-6-18 8-32z" fill={T} /><g fill={W}><circle cx="36" cy="42" r="3" /><circle cx="60" cy="38" r="3" /><circle cx="70" cy="60" r="3" /><circle cx="44" cy="66" r="3" /></g></>,
+  onion: <><path d="M50 10q4 18 22 28 16 14 8 34-10 18-30 18T20 72q-8-20 8-34Q46 28 50 10z" fill={P} /><path d="M50 24q-18 30 0 64m0-64q18 30 0 64" stroke="#b05a70" strokeWidth="4" fill="none" /></>,
+  brinjal: <><path d="M58 22q28 14 24 40-6 28-34 30T14 70q2-18 18-26t26-22z" fill="#5c2f4a" /><path d="M66 34q12 14 6 30" stroke={P} strokeWidth="4" strokeLinecap="round" fill="none" /><path d="m46 32 4-14 12-8 4 8 12 6-2 14-10-6-8 8z" fill={G} /></>,
+  peas: <><path d="M8 44q42 46 84-8-2 52-44 52T8 44z" fill={G} />{[[30, 64], [46, 70], [62, 66], [75, 56]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="8" fill={L} />)}</>,
+  // animals
+  parrot: <><path d="M36 60 18 94l14-4 20-22z" fill="#1d5c48" /><path d="M34 34q-12 24 8 46 24 8 36-12l2-32z" fill={M} /><circle cx="56" cy="32" r="22" fill={M} /><path d="M34 50q22 14 34 2-4 28-30 28-10-14-4-30z" fill="#1d7a55" /><path d="M72 24q18-2 16 22-4-6-16-6z" fill={R} />{eye(62, 28, 4)}</>,
+  fish: <><path d="M10 50q22-30 54-16 10 4 14 10l16-14v40L78 56q-4 6-14 10Q32 80 10 50z" fill={O} /><path d="M50 32q10 18 0 36" stroke={R} strokeWidth="5" fill="none" />{eye(28, 46, 4)}</>,
+  butterfly: <><path d="M48 46Q30 10 10 22q-8 22 16 32-16 8-8 26 20 10 30-22zm4 0q18-36 38-24 8 22-16 32 16 8 8 26-20 10-30-22z" fill={O} /><g fill={C}><circle cx="24" cy="34" r="6" /><circle cx="76" cy="34" r="6" /><circle cx="30" cy="70" r="4" /><circle cx="70" cy="70" r="4" /></g><path d="M50 30v48" stroke={N} strokeWidth="7" strokeLinecap="round" /><path d="M50 30Q44 16 36 16m14 14q6-14 14-14" stroke={N} strokeWidth="3" fill="none" strokeLinecap="round" /></>,
+  caterpillar: <>{[[18, 62], [36, 54], [54, 60], [70, 52]].map(([x, y], i) => <circle key={x} cx={x} cy={y} r="14" fill={i % 2 ? M : L} />)}<circle cx="80" cy="40" r="15" fill={M} />{eye(84, 36, 3)}<path d="m74 27-4-13m14 12 4-13" stroke={N} strokeWidth="3" strokeLinecap="round" /></>,
+  cocoon: <><path d="M6 14h88" stroke={W} strokeWidth="7" strokeLinecap="round" /><path d="M50 16v10" stroke={N} strokeWidth="3" /><path d="M50 24q24 12 20 40-6 24-20 28-14-4-20-28-4-28 20-40z" fill={T} /><path d="M34 44q16 8 32 0M31 58q19 8 38 0M35 72q15 8 30 0" stroke={W} strokeWidth="4" fill="none" /></>,
+  egg: <><path d="M50 10c18 0 30 28 30 48a30 32 0 0 1-60 0c0-20 12-48 30-48z" fill={C} stroke={T} strokeWidth="3" /><g fill={T}><circle cx="40" cy="48" r="4" /><circle cx="58" cy="62" r="5" /><circle cx="44" cy="74" r="3" /></g></>,
+  tadpole: <><circle cx="34" cy="50" r="22" fill={N} /><path d="M50 40q22-8 28 10t18 4q-6 16-22 8T50 62z" fill={N} /><circle cx="26" cy="46" r="5" fill={C} /><circle cx="26" cy="46" r="2.5" fill={N} /></>,
+  frog: <><path d="M14 80q-6-44 36-44t36 44z" fill={M} /><circle cx="32" cy="32" r="14" fill={M} /><circle cx="68" cy="32" r="14" fill={M} />{eye(32, 30, 5)}{eye(68, 30, 5)}<path d="M32 60q18 14 36 0" stroke={N} strokeWidth="4" strokeLinecap="round" fill="none" /><path d="M6 84q0-14 18-16l8 16zm88 0q0-14-18-16l-8 16z" fill={G} /></>,
+  bird: <><path d="M14 56q10-30 40-28 24 2 28 26-2 26-32 28T14 56z" fill={B} /><path d="M30 50q22-4 32 14-18 16-34 4z" fill={S} /><path d="m80 42 14 6-14 8z" fill={O} /><path d="M14 56 2 70l20 0z" fill={B} /><path d="M46 80v12m12-12v12" stroke={O} strokeWidth="4" />{eye(68, 42, 3)}</>,
+  cow: <><path d="M24 30Q10 26 8 14q14-2 22 10zm52 0q14-4 16-16-14-2-22 10z" fill={T} /><path d="M28 22h44l6 34-12 32H34L22 56z" fill={C} /><path d="M28 22h22l-6 24-20 2z" fill={W} /><path d="M32 70h36l-4 20H36z" fill={P} /><g fill={N}><circle cx="44" cy="80" r="3" /><circle cx="56" cy="80" r="3" /><circle cx="36" cy="50" r="4" /><circle cx="64" cy="50" r="4" /></g></>,
+  elephant: <><path d="M18 40q4-26 34-26t34 26v46H72V68H40v18H26V58q-6 10-4 28h-9q-5-26 5-46z" fill={X} /><path d="M30 24q22-4 24 18-8 18-24 10-8-16 0-28z" fill="#aab1c2" /><circle cx="26" cy="40" r="3" fill={N} /><path d="m22 58 12 4-6 8z" fill={C} /></>,
+  tiger: <><path d="m16 14 18 6h32l18-6-2 26 4 20-18 26H32L14 60l4-20z" fill={O} /><path d="M50 18v16M36 20l4 14m24-14-4 14M16 44l14 4m-14 12 14-2m54-14-14 4m14 12-14-2" stroke={N} strokeWidth="5" strokeLinecap="round" /><path d="M34 64q16-12 32 0-2 20-16 20T34 64z" fill={C} /><path d="m44 62 12 0-6 8z" fill={N} /><g fill={N}><circle cx="36" cy="46" r="4" /><circle cx="64" cy="46" r="4" /></g></>,
+  snake: <><path d="M10 84h56a12 12 0 0 0 0-24H34a12 12 0 0 1 0-24h30" stroke={G} strokeWidth="14" strokeLinecap="round" fill="none" /><circle cx="70" cy="34" r="13" fill={G} />{eye(74, 30, 3)}<path d="m83 36 10 2m-4 0 5 4" stroke={R} strokeWidth="3" strokeLinecap="round" fill="none" /></>,
+  bee: <><ellipse cx="36" cy="30" rx="18" ry="12" fill={S} transform="rotate(-30 36 30)" /><ellipse cx="60" cy="28" rx="18" ry="12" fill={S} transform="rotate(20 60 28)" /><ellipse cx="50" cy="58" rx="34" ry="22" fill={Y} /><path d="M38 38q-4 20 0 40m16-42q4 22 0 44" stroke={N} strokeWidth="8" fill="none" />{eye(72, 54, 3)}<path d="m16 58-8 3 8 3z" fill={N} /></>,
+  ant: <><g fill={N}><ellipse cx="24" cy="54" rx="18" ry="14" /><circle cx="50" cy="54" r="11" /><circle cx="74" cy="48" r="13" /></g><path d="M44 62 34 84m16-20v22m8-24 10 22M78 36l6-16m-12 15-2-17" stroke={N} strokeWidth="4" strokeLinecap="round" /><circle cx="79" cy="46" r="3" fill={C} /></>,
+  // body
+  heart: <path d="M50 88Q8 58 10 34a21 21 0 0 1 40-8 21 21 0 0 1 40 8q2 24-40 54z" fill={R} />,
+  lungs: <><path d="M50 8v34M50 36q-8 2-12 10m12-10q8 2 12 10" stroke={W} strokeWidth="7" strokeLinecap="round" fill="none" /><path d="M42 34q-26 4-32 36-2 20 16 18 18-4 18-22zm16 0q26 4 32 36 2 20-16 18-18-4-18-22z" fill={P} /></>,
+  brain: <><path d="M48 16q-14-8-22 4-14 2-12 16-10 8-2 20-2 16 14 18 8 14 22 6z" fill={P} /><path d="M52 16q14-8 22 4 14 2 12 16 10 8 2 20 2 16-14 18-8 14-22 6z" fill="#d9788e" /><path d="M36 30q-8 4-4 12m-8 8q10-2 14 8m26-28q8 4 4 12m8 8q-10-2-14 8" stroke={C} strokeWidth="4" strokeLinecap="round" fill="none" /></>,
+  eye: <><path d="M4 50q46-58 92 0-46 58-92 0z" fill={C} stroke={N} strokeWidth="4" /><circle cx="50" cy="50" r="20" fill={B} /><circle cx="50" cy="50" r="9" fill={N} /><circle cx="56" cy="43" r="4" fill={C} /></>,
+  ear: <><path d="M30 46q-4-38 26-38 30 2 26 36-2 14-16 24-2 24-20 24-12 0-14-12" fill={T} /><path d="M42 46q-2-24 14-24t14 20q-2 10-12 16-6 6-4 14" stroke={W} strokeWidth="5" strokeLinecap="round" fill="none" /></>,
+  tooth: <path d="M50 20q-14-12-28 0-10 14 0 34 4 12 6 32 10 12 14-8 2-16 8-16t8 16q4 20 14 8 2-20 6-32 10-20 0-34-14-12-28 0z" fill={C} stroke={X} strokeWidth="4" />,
+  bone: <path d="M30 22a12 12 0 1 0-12 16 12 12 0 1 0 14 10l22 22a12 12 0 1 0 16 12 12 12 0 1 0 10-14 12 12 0 1 0-16-8L42 38a12 12 0 1 0-12-16z" fill={C} stroke={X} strokeWidth="4" />,
+  hand: <path d="M28 92V58L14 44q0-8 8-8l12 10V16q0-6 6-6t6 6v22V10q0-6 6-6t6 6v28V14q0-6 6-6t6 6v28-14q0-6 6-6t6 6v38q0 18-12 26z" fill={T} stroke={W} strokeWidth="3" strokeLinejoin="round" />,
+  // science and machines
+  magnet: <><path d="M16 12v42a34 34 0 0 0 68 0V12H64v42a14 14 0 0 1-28 0V12z" fill={R} /><path d="M16 12h20v18H16zm48 0h20v18H64z" fill={X} /></>,
+  battery: <><path d="M22 20h56v70H22z" fill={N} /><path d="M22 20h56v24H22z" fill={O} /><path d="M40 10h20v10H40z" fill={X} /><path d="M50 26v12m-6-6h12M42 70h16" stroke={C} strokeWidth="5" strokeLinecap="round" /></>,
+  bulb: <><path d="M50 8a30 30 0 0 1 16 55q-4 4-4 11H38q0-7-4-11A30 30 0 0 1 50 8z" fill={Y} /><path d="M38 78h24M40 86h20" stroke={X} strokeWidth="6" strokeLinecap="round" /><path d="m40 44 6 8 4-8 4 8 6-8M46 52v20m8-20v20" stroke={O} strokeWidth="3" fill="none" /></>,
+  wire: <><path d="M14 80Q10 30 40 34t30 24 18-38" stroke={R} strokeWidth="8" strokeLinecap="round" fill="none" /><path d="m88 22 2-14M14 78l-2 14" stroke={Y} strokeWidth="6" strokeLinecap="round" /></>,
+  gear: <>{turn(8, <path d="M42 4h16l3 16H39z" fill={X} />)}<circle cx="50" cy="50" r="34" fill={X} /><circle cx="50" cy="50" r="14" fill={C} /></>,
+  atom: <>{[0, 60, 120].map((r) => <ellipse key={r} cx="50" cy="50" rx="42" ry="16" stroke={B} strokeWidth="4" fill="none" transform={`rotate(${r} 50 50)`} />)}<circle cx="50" cy="50" r="9" fill={R} /><g fill={Y}><circle cx="92" cy="50" r="5" /><circle cx="29" cy="14" r="5" /><circle cx="29" cy="86" r="5" /></g></>,
+  beaker: <><path d="M36 10h28v8h-4v22l24 40q4 12-8 12H24q-12 0-8-12l24-40V18h-4z" fill={C} stroke={N} strokeWidth="4" strokeLinejoin="round" /><path d="M32 60h36l12 22q2 6-4 6H24q-6 0-4-6z" fill={M} /><g fill={L}><circle cx="42" cy="72" r="4" /><circle cx="56" cy="78" r="5" /><circle cx="58" cy="66" r="3" /></g></>,
+  thermometer: <><path d="M42 14a8 8 0 0 1 16 0v44a18 18 0 1 1-16 0z" fill={C} stroke={N} strokeWidth="4" /><circle cx="50" cy="74" r="11" fill={R} /><path d="M50 74V34" stroke={R} strokeWidth="7" strokeLinecap="round" /><path d="M66 20h10m-10 12h10M66 44h10" stroke={N} strokeWidth="4" strokeLinecap="round" /></>,
+  microscope: <><path d="m36 18 14-8 22 38-14 8z" fill={B} /><path d="m34 10 16-9 6 10-16 9z" fill={N} /><path d="m56 54 12-7 4 8-12 7z" fill={X} /><path d="M66 34q26 12 12 44H24" stroke={N} strokeWidth="7" fill="none" strokeLinecap="round" /><path d="M14 84h72v8H14zm18-18h32v7H32z" fill={N} /></>,
+  telescope: <><path d="m10 46 56-28 10 20-56 28z" fill={B} /><path d="m64 14 16-8 14 28-16 8z" fill={N} /><path d="m8 44-4 12 8 12 6-3z" fill={Y} /><path d="M44 52 30 94m16-40 4 40m-2-42 20 42" stroke={W} strokeWidth="5" strokeLinecap="round" /></>,
+  prism: <><path d="M50 18 86 80H14z" fill={S} stroke={B} strokeWidth="4" strokeLinejoin="round" /><path d="m0 60 34-8" stroke={Y} strokeWidth="5" /><path d="m66 46 34-2" stroke={R} strokeWidth="5" /><path d="m69 54 31 4" stroke={Y} strokeWidth="5" /><path d="m73 62 27 10" stroke={G} strokeWidth="5" /></>,
+  scales: <><path d="M50 12v70M30 88h40M16 26h68" stroke={W} strokeWidth="6" strokeLinecap="round" /><path d="M18 28 6 56h26zm64 0L70 56h26z" stroke={N} strokeWidth="3" fill="none" /><path d="M4 56h30q-4 14-15 14T4 56zm62 0h30q-4 14-15 14T66 56z" fill={Y} /></>,
+  wheel: <><circle cx="50" cy="50" r="38" stroke={N} strokeWidth="11" fill={C} />{rays(8, 'M50 50V18', W, 4)}<circle cx="50" cy="50" r="8" fill={R} /></>,
+  ramp: <><path d="M6 84h88V36z" fill={T} /><path d="m48 24 22-12 12 22-22 12z" fill={R} stroke={N} strokeWidth="3" /></>,
+  robot: <><path d="M50 8v12" stroke={N} strokeWidth="4" /><circle cx="50" cy="8" r="5" fill={R} /><path d="M18 20h64v52H18z" fill={S} stroke={N} strokeWidth="4" />{eye(36, 42, 5)}{eye(64, 42, 5)}<path d="M34 60h32" stroke={N} strokeWidth="5" strokeLinecap="round" /><path d="M8 36h10v20H8zm74 0h10v20H82zM32 72h36v18H32z" fill={B} /></>,
+  computer: <><path d="M10 14h80v54H10z" fill={N} /><path d="M18 22h64v38H18z" fill={S} /><path d="M26 34h24M26 44h36" stroke={B} strokeWidth="5" strokeLinecap="round" /><path d="M42 68h16v12H42zM26 80h48v8H26z" fill={X} /></>,
+  factory: <><path d="M8 90V46l24 14V46l24 14V46l24 14v30z" fill={R} /><path d="M66 10h14v50H66z" fill={W} /><path d="M18 70h10v10H18zm22 0h10v10H40zm22 0h10v10H62z" fill={Y} /><path d="M72 10q6-8 14-4" stroke={X} strokeWidth="5" strokeLinecap="round" fill="none" /></>,
+  // people's things
+  house: <><path d="M18 48h64v42H18z" fill={C} /><path d="M6 52 50 12l44 40z" fill={R} /><path d="M42 90V64h16v26z" fill={N} /><path d="M24 56h14v14H24zm38 0h14v14H62z" fill={Y} /></>,
+  school: <><path d="M8 48h84v42H8z" fill={C} /><path d="M4 50 50 22l46 28z" fill={B} /><path d="M50 22V6" stroke={N} strokeWidth="3" /><path d="m50 6 18 5-18 6z" fill={O} /><path d="M42 90V66h16v24z" fill={N} /><path d="M16 58h16v14H16zm52 0h16v14H68z" fill={Y} /></>,
+  temple: <><path d="M16 90V66h68v24z" fill={T} /><path d="m22 66 8-18h40l8 18zm10-18 6-16h24l6 16z" fill={P} /><path d="M40 32q10-20 20 0z" fill={Y} /><path d="M50 22V8" stroke={N} strokeWidth="3" /><path d="m50 8 14 4-14 5z" fill={R} /><path d="M42 90V72q8-8 16 0v18z" fill={N} /></>,
+  fort: <><path d="M12 90V48h76v42z" fill="#d9774b" /><path d="M6 90V32h18v58zm70 0V32h18v58z" fill="#c9623a" /><path d="M4 32q11-22 22 0zm70 0q11-22 22 0z" fill={C} /><path d="M30 48v-8h8v8zm16 0v-8h8v8zm16 0v-8h8v8z" fill="#d9774b" /><path d="M40 90V70q10-12 20 0v20z" fill={N} /></>,
+  book: <><path d="M50 24Q30 12 6 20v58q24-8 44 4 20-12 44-4V20q-24-8-44 4z" fill={C} stroke={N} strokeWidth="4" strokeLinejoin="round" /><path d="M50 24v58M18 36q12-2 22 4M18 50q12-2 22 4m20-14q10-6 22-4M60 54q10-6 22-4" stroke={N} strokeWidth="4" fill="none" strokeLinecap="round" /></>,
+  pencil: <><path d="m18 66 50-50 18 18-50 50z" fill={Y} /><path d="m68 16 8-8 18 18-8 8z" fill={P} /><path d="m18 66 18 18-26 8z" fill={C} /><path d="m10 92 4-12 8 8z" fill={N} /></>,
+  scroll: <><path d="M22 14h58v62H22z" fill={C} stroke={T} strokeWidth="3" /><path d="M14 72h60v16H14zm8-66h66v14H22z" fill={T} /><path d="M34 34h36M34 46h36M34 58h24" stroke={W} strokeWidth="4" strokeLinecap="round" /></>,
+  letter: <><path d="M8 22h84v56H8z" fill={C} stroke={N} strokeWidth="4" /><path d="m8 22 42 34 42-34" stroke={N} strokeWidth="4" fill="none" strokeLinejoin="round" /><circle cx="50" cy="60" r="8" fill={R} /></>,
+  clock: <><circle cx="50" cy="50" r="40" fill={C} stroke={N} strokeWidth="6" /><path d="M50 24v26l18 12" stroke={N} strokeWidth="6" strokeLinecap="round" fill="none" /><circle cx="50" cy="50" r="5" fill={R} /></>,
+  calendar: <><path d="M12 18h76v70H12z" fill={C} stroke={N} strokeWidth="4" /><path d="M12 18h76v20H12z" fill={R} /><path d="M30 8v18m40-18v18" stroke={N} strokeWidth="6" strokeLinecap="round" />{[50, 66].map((y) => [24, 43, 62].map((x) => <path key={`${x}${y}`} d={`M${x} ${y}h12v10H${x}z`} fill={S} />))}</>,
+  coin: <><circle cx="50" cy="50" r="38" fill={Y} stroke={O} strokeWidth="6" /><path d="M34 34h32M34 46h32M42 34q18 0 18 10T42 56l18 18" stroke={W} strokeWidth="5" strokeLinecap="round" fill="none" /></>,
+  key: <><circle cx="30" cy="50" r="18" stroke={Y} strokeWidth="11" fill="none" /><path d="M48 50h46M76 50v16m14-16v12" stroke={Y} strokeWidth="10" strokeLinecap="round" /></>,
+  lamp: <><path d="M10 58h80q-8 30-40 30T10 58z" fill={R} /><path d="M10 58h80v8H10z" fill={O} /><path d="M50 14q16 20 10 34-4 8-10 8t-10-8q-6-14 10-34z" fill={Y} /></>,
+  drum: <><path d="M14 34h72l-6 46H20z" fill={R} /><ellipse cx="50" cy="34" rx="36" ry="12" fill={C} /><path d="m16 46 16 34 18-32 18 32 16-34" stroke={Y} strokeWidth="4" fill="none" /></>,
+  charkha: <><circle cx="38" cy="46" r="30" stroke={W} strokeWidth="6" fill="none" /><g transform="translate(-12 -4)">{rays(8, 'M50 50V22', W, 3)}</g><circle cx="38" cy="46" r="5" fill={R} /><path d="M66 38 88 60M8 84h84M38 46v38M86 60v24" stroke={W} strokeWidth="5" strokeLinecap="round" /><path d="M78 52h16v8H78z" fill={C} stroke={W} strokeWidth="2" /></>,
+  crown: <><path d="m12 78-4-50 22 20 20-34 20 34 22-20-4 50z" fill={Y} stroke={O} strokeWidth="4" strokeLinejoin="round" /><g fill={R}><circle cx="30" cy="68" r="5" /><circle cx="50" cy="64" r="6" /><circle cx="70" cy="68" r="5" /></g></>,
+  pot: <><path d="M34 14h32v10q22 12 22 36 0 30-38 30T12 60q0-24 22-36z" fill="#c9623a" /><path d="M30 10h40v10H30z" fill="#d9774b" /><path d="M14 54h72" stroke={C} strokeWidth="5" strokeDasharray="8 7" /></>,
+  bowl: <><path d="M8 48h84q-4 38-42 38T8 48z" fill={B} /><path d="M16 48q8-22 34-22t34 22z" fill={C} /><path d="M28 40h6m12-6h6m10 8h6" stroke={T} strokeWidth="4" strokeLinecap="round" /></>,
+  bread: <><circle cx="50" cy="52" r="38" fill={T} /><g fill={W} opacity=".7"><ellipse cx="38" cy="40" rx="8" ry="5" /><ellipse cx="62" cy="54" rx="9" ry="6" /><ellipse cx="42" cy="68" rx="6" ry="4" /></g></>,
+  milk: <><path d="M30 8h40l-4 80H34z" fill={C} stroke={X} strokeWidth="4" strokeLinejoin="round" /><path d="M32 34h36l-3 51H35z" fill="#fff" /></>,
+  // getting about
+  train: <><path d="M8 66V24h26v42z" fill={R} /><path d="M34 42h44q12 4 12 24H34z" fill={R} /><path d="M66 42V18h12v24z" fill={N} /><path d="M4 24q2-8 10-8h22v8z" fill={N} /><path d="M14 30h14v14H14z" fill={Y} />{wheel(24, 72, 13)}{wheel(54, 72, 13)}{wheel(80, 75, 10)}</>,
+  ship: <><path d="M8 62h84L78 88H22z" fill={W} /><path d="M50 60V8l30 46H50z" fill={R} /><path d="M46 60V18L20 54h26z" fill={C} stroke={T} strokeWidth="2" /></>,
+  car: <><path d="M6 68V50l18-4 14-20h30l16 20 12 6v16z" fill={R} /><path d="m34 46 10-14h8v14zm24 0V32h8l10 14z" fill={S} />{wheel(28, 70, 12)}{wheel(74, 70, 12)}</>,
+  bicycle: <><g stroke={N} strokeWidth="5" fill="none"><circle cx="24" cy="64" r="20" /><circle cx="76" cy="64" r="20" /></g><path d="M24 64 40 34h28l8 30M40 34l10 30H24m26 0 18-30" stroke={R} strokeWidth="5" fill="none" strokeLinejoin="round" /><path d="M34 30h14m16-8h12" stroke={N} strokeWidth="5" strokeLinecap="round" /></>,
+  aeroplane: <><path d="M6 54q0-8 10-8h50q22 0 28 14 0 8-14 8H20Q8 66 6 54z" fill={C} stroke={N} strokeWidth="3" /><path d="M8 48 4 22h14l12 24z" fill={R} /><path d="m40 58-16 30h14l26-30z" fill={B} /><path d="M52 46 40 22h10l20 24z" fill={S} /><g fill={B}><circle cx="46" cy="54" r="3" /><circle cx="58" cy="54" r="3" /><circle cx="70" cy="54" r="3" /></g></>,
+  kite: <><path d="M50 6 88 44 50 84 12 44z" fill={R} /><path d="M50 6 88 44H50zm0 78L12 44h38z" fill={C} /><path d="M50 6v78M12 44q38-28 76 0" stroke={N} strokeWidth="3" fill="none" /><path d="m50 84-8 12h16z" fill={Y} /></>,
+  ball: <><circle cx="50" cy="50" r="38" fill={R} /><path d="M34 16q22 34 0 68M42 13q22 37 0 74" stroke={C} strokeWidth="4" strokeDasharray="5 5" fill="none" /></>,
+};
+
+/** A picture from Spark's own library. Decorative: whatever it shows is also said in words beside it. */
+export const Picture = ({ name, className }: { name: PictureName; className?: string }) => (
+  <svg viewBox="0 0 100 100" fill="none" className={className} aria-hidden="true">{ART[name]}</svg>
+);
