@@ -1,117 +1,50 @@
-/**
- * Simple in-memory rate limiter
- *
- * For production with multiple instances, consider using:
- * - @upstash/ratelimit with Redis
- * - Vercel Edge Config
- * - External rate limiting service
- */
+import { Ratelimit } from '@upstash/ratelimit';
+import { NextResponse } from 'next/server';
+import { getRedis } from './redis';
+import { log } from './observability/logger';
 
-interface RateLimitEntry {
-  count: number;
-  resetTime: number;
+// Per address, and a whole school often shares one. The monthly budget is what caps cost.
+const PER_MINUTE = { read: 120, create: 30 };
+const limiters = new Map<string, Ratelimit>();
+
+function getLimiter(kind: keyof typeof PER_MINUTE) {
+  const redis = getRedis();
+  if (redis && !limiters.has(kind)) {
+    limiters.set(kind, new Ratelimit({ redis, limiter: Ratelimit.slidingWindow(PER_MINUTE[kind], '1 m'), prefix: `spark:${kind}` }));
+  }
+  return limiters.get(kind);
 }
 
-class RateLimiter {
-  private requests: Map<string, RateLimitEntry> = new Map();
-  private readonly maxRequests: number;
-  private readonly windowMs: number;
-  private readonly cleanupInterval: NodeJS.Timeout;
+// shortcut: the first x-forwarded-for entry is only trustworthy behind a proxy that sets it (Vercel does), revisit if self-hosted.
+const clientIp = (request: Request) =>
+  request.headers.get('x-forwarded-for')?.split(',')[0].trim() || request.headers.get('x-real-ip') || 'unknown';
 
-  constructor(maxRequests: number = 10, windowSeconds: number = 60) {
-    this.maxRequests = maxRequests;
-    this.windowMs = windowSeconds * 1000;
+/** A response to send back if the caller must be refused, otherwise null. */
+export async function refuseIfLimited(request: Request, kind: keyof typeof PER_MINUTE): Promise<NextResponse | null> {
+  // Reads are cheap, and locally there is usually no Redis. Creating costs money, so in production it must fail closed.
+  const mustLimit = kind === 'create' && process.env.NODE_ENV === 'production';
+  const unavailable = () =>
+    mustLimit ? NextResponse.json({ error: 'Spark is not taking new lessons right now. Please try again later.' }, { status: 503 }) : null;
 
-    // Clean up expired entries every minute
-    this.cleanupInterval = setInterval(() => {
-      this.cleanup();
-    }, 60000);
-  }
-
-  /**
-   * Check if request should be rate limited
-   * @param identifier - Usually IP address or user ID
-   * @returns { limited: boolean, remaining: number, resetTime: number }
-   */
-  check(identifier: string): { limited: boolean; remaining: number; resetTime: number } {
-    const now = Date.now();
-    const entry = this.requests.get(identifier);
-
-    // No previous requests or window expired
-    if (!entry || now > entry.resetTime) {
-      const resetTime = now + this.windowMs;
-      this.requests.set(identifier, {
-        count: 1,
-        resetTime,
-      });
-      return {
-        limited: false,
-        remaining: this.maxRequests - 1,
-        resetTime,
-      };
+  try {
+    const limiter = getLimiter(kind);
+    if (!limiter) {
+      if (mustLimit) log('error', 'rate_limiter_not_configured');
+      return unavailable();
     }
 
-    // Within rate limit window
-    if (entry.count < this.maxRequests) {
-      entry.count++;
-      return {
-        limited: false,
-        remaining: this.maxRequests - entry.count,
-        resetTime: entry.resetTime,
-      };
-    }
+    const { success, reset, reason } = await limiter.limit(clientIp(request));
+    // The library allows requests it could not check in time.
+    if (reason === 'timeout') throw new Error('Rate limiter timed out');
+    if (success) return null;
 
-    // Rate limit exceeded
-    return {
-      limited: true,
-      remaining: 0,
-      resetTime: entry.resetTime,
-    };
+    const seconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
+    return NextResponse.json(
+      { error: 'Too many requests. Please wait a minute and try again.' },
+      { status: 429, headers: { 'Retry-After': String(seconds) } },
+    );
+  } catch (error) {
+    log('error', 'rate_limit_failed', { error });
+    return unavailable();
   }
-
-  /**
-   * Clean up expired entries
-   */
-  private cleanup(): void {
-    const now = Date.now();
-    for (const [key, entry] of this.requests.entries()) {
-      if (now > entry.resetTime) {
-        this.requests.delete(key);
-      }
-    }
-  }
-
-  /**
-   * Clean up on shutdown
-   */
-  destroy(): void {
-    clearInterval(this.cleanupInterval);
-    this.requests.clear();
-  }
-}
-
-// Create rate limiter instances for different endpoints
-export const apiRateLimiter = new RateLimiter(10, 60); // 10 requests per minute
-export const lessonCreationRateLimiter = new RateLimiter(5, 60); // 5 lesson creations per minute
-
-/**
- * Get client identifier from request
- * Uses IP address, falling back to a default for development
- */
-export function getClientIdentifier(request: Request): string {
-  // Try to get real IP from headers (works with most proxies/load balancers)
-  const forwarded = request.headers.get('x-forwarded-for');
-  const realIp = request.headers.get('x-real-ip');
-
-  if (forwarded) {
-    // x-forwarded-for can contain multiple IPs, use the first one
-    return forwarded.split(',')[0].trim();
-  }
-
-  if (realIp) {
-    return realIp;
-  }
-
-  // Fallback for local development
-  return 'dev-client';
 }

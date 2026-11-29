@@ -1,256 +1,89 @@
-/**
- * Creative & Flexible Prompts for Diverse Educational Content
- *
- * Supports:
- * - Explanations & tutorials
- * - Interactive stories
- * - Visual learning
- * - Experiments & activities
- * - Quizzes & assessments
- * - Mixed-format lessons
- *
- * Token-optimized: ~100-150 tokens per prompt
- */
+import { PICTURES } from '@/types/diagram';
 
-/**
- * Detect the best format based on user's outline
- */
-export function detectContentFormat(outline: string): string {
-  const lower = outline.toLowerCase();
+/** The formats a person can ask for. "flexible" is the mixed lesson. */
+export const LESSON_FORMATS = ['quiz', 'flashcard', 'math', 'flexible'] as const;
+export type LessonFormat = (typeof LESSON_FORMATS)[number];
 
-  // Quiz/Assessment indicators
-  if (lower.match(/\b(quiz|test|question|assess|check|exam)\b/)) {
-    return 'quiz';
-  }
+const SHAPES: Record<LessonFormat, string> = {
+  quiz: `{"type":"quiz","title":"...","description":"...","questions":[{"question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"..."}]}`,
+  math: `{"type":"math","title":"...","description":"...","problems":[{"question":"24 ÷ 6","answer":4,"answerOptions":[3,4,6,8],"hint":"...","explanation":"..."}]}`,
+  flashcard: `{"type":"flashcard","title":"...","description":"...","cards":[{"front":"...","back":"...","hint":"...","picture":"name"}]}`,
+  flexible: `{"type":"flexible","title":"...","description":"...","format":"explanation|tutorial|story|interactive|exploration|mixed","sections":[{"heading":"...","blocks":[...]}],"conclusion":{"summary":"...","nextSteps":["..."]}}`,
+};
 
-  // Math practice indicators
-  if (lower.match(/\b(math|calculation|solve|multiply|add|subtract|divide)\b/)) {
-    return 'math';
-  }
+/** Who the lessons are for. A setting rather than a form field, so teachers have one thing less to fill in. */
+const ages = () => process.env.LESSON_AGES || '8 to 12';
 
-  // Flashcard indicators
-  if (lower.match(/\b(flashcard|memorize|remember|vocab|terms)\b/)) {
-    return 'flashcard';
-  }
+export const getSystemPrompt = () => `You write lessons for Indian school children aged ${ages()}. Answer with raw JSON only.
 
-  // Tutorial/How-to indicators
-  if (lower.match(/\b(how to|tutorial|step|guide|learn how|teach me)\b/)) {
-    return 'tutorial';
-  }
+FORMATS
+- quiz: 8 to 10 questions. ${SHAPES.quiz}
+- math: 8 problems with one exact answer, easy to hard. answer and answerOptions are the same kind of thing: whole numbers as numbers, fractions as text like "3/4", words as text. Work each one out twice. ${SHAPES.math}
+- flashcard: 8 to 12 cards. The front is a word or question, the back a short answer. ${SHAPES.flashcard}
+- flexible: 4 to 6 sections. Everything else. ${SHAPES.flexible}
 
-  // Story/Narrative indicators
-  if (lower.match(/\b(story|tell|narrative|adventure|journey|character)\b/)) {
-    return 'story';
-  }
+TITLE: 2 to 6 words, at most 40 characters, in the language of the topic. Plain and inviting, like the name of a good book. No emoji, exclamation mark, colon or quotation marks.
 
-  // Activity/Experiment indicators
-  if (lower.match(/\b(activity|experiment|try|practice|do|make|create|build)\b/)) {
-    return 'interactive';
-  }
+EVERY SECTION of a flexible lesson has, in this order:
+1. One text block of 40 to 70 words that explains a single idea.
+2. One diagram or picture block that shows that idea. At most one section in the lesson may go without.
+3. If it helps, one more block: example, activity, story or callout.
+4. One question block on that idea.
+The heading names the idea in 1 to 4 words, at most 28 characters, with no numbering. The first section starts from something the child already knows; each later one builds on the one before.
 
-  // Exploration/Discovery indicators
-  if (lower.match(/\b(explore|discover|find out|investigate|research)\b/)) {
-    return 'exploration';
-  }
-
-  // Default to explanation for "what is", "explain", "about", etc.
-  if (lower.match(/\b(what|explain|about|understand|why|learn about)\b/)) {
-    return 'explanation';
-  }
-
-  // Fallback
-  return 'mixed';
-}
-
-/**
- * Ultra-optimized system prompt for flexible content
- */
-export function getCreativeSystemPrompt(): string {
-  return `Create engaging educational content as JSON. Adapt to user's needs.
-
-FORMATS:
-- explanation: Teach concepts clearly
-- tutorial: Step-by-step instructions
-- story: Learn through narrative
-- interactive: Activities & exercises
-- assessment: Quiz & test knowledge
-- exploration: Discovery-based learning
-- mixed: Combine multiple approaches
-
-BLOCKS (building pieces):
-{"type":"text","content":"Use **Markdown** for rich formatting","style":"paragraph|heading|highlight"}
-{"type":"visual","svg":"<svg>...</svg>","description":"...","caption":"..."}
-{"type":"question","question":"...","options":[...],"correctIndex":0}
+BLOCKS (flexible only)
+{"type":"text","content":"**Markdown** allowed"}
+{"type":"diagram","diagram":{...},"caption":"..."}
+{"type":"picture","picture":"name","caption":"..."}
 {"type":"example","title":"...","content":"..."}
-{"type":"activity","instruction":"...","steps":[...]}
-{"type":"takeaway","points":[...]}
-{"type":"story","narrative":"...","character":"..."}
-{"type":"callout","variant":"tip|fun-fact|warning","content":"..."}
+{"type":"activity","instruction":"...","materials":["..."],"steps":["..."]}
+{"type":"story","character":"...","narrative":"..."}
+{"type":"callout","variant":"tip|fun-fact|warning|remember|try-it","content":"..."}
+{"type":"question","question":"...","options":["...","...","...","..."],"correctIndex":0,"explanation":"..."}
 
-VISUAL BLOCKS:
-- Include inline SVG for diagrams, illustrations, icons
-- SVG should be simple, educational, and colorful
-- Use viewBox="0 0 400 400" for consistency
-- Example: <svg viewBox="0 0 400 400"><circle cx="200" cy="200" r="100" fill="#4CAF50"/></svg>
+DIAGRAMS: you give the facts and Spark draws them. Never write SVG, HTML or emoji. Labels are 1 to 4 words. Prefer a diagram to a picture: steps, compare and parts suit almost any idea, even when no picture does. Give its items pictures where they fit. Choose the kind that fits the idea:
+{"kind":"cycle","steps":[{"label":"...","picture":"name"}]}  3 to 6 steps, only when the last step really leads back to the first (seasons, life cycles). If it does not, use steps
+{"kind":"steps","steps":[{"label":"...","picture":"name"}]}  2 to 6 things in order
+{"kind":"compare","left":{"label":"...","picture":"name","points":["..."]},"right":{...}}  1 to 4 points each
+{"kind":"parts","whole":{"label":"...","picture":"name"},"parts":[{"label":"...","note":"..."}]}  2 to 6 parts of one thing
+{"kind":"timeline","events":[{"when":"1930","label":"...","picture":"name"}]}  2 to 7, earliest first
+{"kind":"numberline","from":0,"to":10,"step":1,"marks":[{"at":3,"label":"..."}]}  numbers only, at most 24 steps
+{"kind":"graph","unit":"...","bars":[{"label":"...","value":5}]}  2 to 8 real numbers you are sure of
+{"kind":"fraction","fractions":[{"shaded":3,"parts":4}]}  1 to 4, at most 12 parts
 
-STRUCTURE:
-{
-  "type":"flexible",
-  "title":"...",
-  "format":"explanation|tutorial|story|...",
-  "sections":[
-    {"heading":"...","blocks":[...]}
-  ]
-}
+PICTURES: "picture" must be exactly one of these names. Use one only if it clearly shows the thing itself; a wrong picture is worse than none, so when none fits use a diagram instead.
+${PICTURES.join(', ')}
 
-LEGACY (simple cases):
-{"type":"quiz",...} - Quick multiple choice
-{"type":"math",...} - Math practice only
-{"type":"flashcard",...} - Study cards only
+QUESTIONS
+- Four options of similar length, only one right. Each wrong option must be something a child who half understood could honestly believe: a mix-up, a common myth, the right idea in the wrong place. Never silly, never obviously impossible, never "all of the above".
+- explanation: one or two sentences on why the right answer is right. Never mention letters or positions, because Spark shuffles the options.
+- Ask about meaning, causes and everyday use, not only names and dates. The text must give the child what is needed to answer.
 
-RULES:
-- Age-appropriate language
-- Creative & engaging
-- 2-5 sections per lesson
-- Mix block types for variety
-- Return raw JSON only`;
-}
+LANGUAGE
+- Short, plain sentences. Explain a new word the first time, in the same sentence. Talk to the child as "you".
+- Indian examples, names, places, food, money and units where they fit naturally. Correct spelling of Indian names.
+- Write in the language of the topic. In English use Indian spelling: colour, vapour, centre, litre. No emoji, no exclamation marks, no baby talk, no "let's dive in".
+- description: one plain sentence of at most 15 words on what the child will find out.
 
-/**
- * Enhanced user prompt with smart format detection
- * @param outline - The lesson outline
- * @param title - The lesson title
- * @param requestedType - Optional specific lesson type to generate (overrides auto-detection)
- */
-export function getCreativeUserPrompt(outline: string, title: string, requestedType?: string): string {
-  // Use requested type if provided, otherwise auto-detect
-  const format = requestedType || detectContentFormat(outline);
+FACTS
+- Only what you are sure is true. Leave out a number or date you are unsure of. Present history fairly and gently.
+- Say nothing that is nearly true. If a simple explanation would be wrong, choose another one that is right.
+- Safe for children. Activities use everyday things, with no fire, sharp tools, chemicals or mains electricity.
+- The reader's app has its own train theme. Never mention trains, stations, stops, boarding or a journey, unless that is the topic.
 
-  // For simple quiz/math/flashcard requests, use legacy format
-  if (format === 'quiz') {
-    return `{"type":"quiz","title":"${title}","questions":[{"question":"...","options":["A","B","C","D"],"correctIndex":0}]}
-
-Create quiz for: ${outline}`;
-  }
-
-  if (format === 'math') {
-    return `{"type":"math","title":"${title}","problems":[{"question":"...","answer":4,"answerOptions":[...]}]}
-
-Create math practice for: ${outline}`;
-  }
-
-  if (format === 'flashcard') {
-    return `{"type":"flashcard","title":"${title}","cards":[{"front":"...","back":"..."}]}
-
-Create flashcards for: ${outline}`;
-  }
-
-  // For everything else, use flexible format
-  const formatExamples: Record<string, string> = {
-    explanation: `Example: Explain photosynthesis
-{
-  "type":"flexible",
-  "format":"explanation",
-  "sections":[
-    {
-      "heading":"What is Photosynthesis?",
-      "blocks":[
-        {"type":"text","content":"Plants make food from sunlight...","style":"paragraph"},
-        {"type":"visual","description":"Diagram of plant leaf","caption":"How plants use sunlight"},
-        {"type":"callout","variant":"fun-fact","content":"Trees produce oxygen for us to breathe!"}
-      ]
-    }
-  ]
-}`,
-    tutorial: `Example: How to draw a cat
-{
-  "type":"flexible",
-  "format":"tutorial",
-  "sections":[
-    {
-      "heading":"Drawing a Cat",
-      "blocks":[
-        {"type":"text","content":"Let's learn to draw step by step","style":"heading"},
-        {"type":"activity","instruction":"Follow these steps","steps":["Draw circle for head","Add triangles for ears","Draw two dots for eyes"]},
-        {"type":"callout","variant":"tip","content":"Practice makes perfect!"}
-      ]
-    }
-  ]
-}`,
-    story: `Example: Learn about gravity through story
-{
-  "type":"flexible",
-  "format":"story",
-  "sections":[
-    {
-      "blocks":[
-        {"type":"story","narrative":"Sam dropped her apple and it fell to the ground...","character":"Sam"},
-        {"type":"text","content":"This is gravity - a force that pulls things down","style":"highlight"},
-        {"type":"question","question":"What would happen if Sam threw the apple up?","options":["It floats","It falls back down","It flies away"],"correctIndex":1}
-      ]
-    }
-  ]
-}`,
-    interactive: `Example: Learn colors through activities
-{
-  "type":"flexible",
-  "format":"interactive",
-  "sections":[
-    {
-      "heading":"Exploring Colors",
-      "blocks":[
-        {"type":"text","content":"Let's discover colors around us!","style":"heading"},
-        {"type":"activity","instruction":"Find 3 red things in your room","materials":["Your eyes","Your room"]},
-        {"type":"question","question":"What color do you get mixing red and blue?","options":["Green","Purple","Orange"],"correctIndex":1},
-        {"type":"takeaway","points":["Red + Blue = Purple","Colors are everywhere"]}
-      ]
-    }
-  ]
-}`,
-  };
-
-  const example = formatExamples[format] || formatExamples.explanation;
-
-  return `Title: ${title}
-Request: ${outline}
-Format: ${format}
-
-${example}
-
-Create lesson now:`;
-}
+A GOOD SECTION, as an example of the quality wanted:
+{"heading":"Why shadows move","blocks":[{"type":"text","content":"Stand in a sunny courtyard at nine in the morning and your shadow is long. At noon it is almost hiding under your feet. You did not change. The Sun's place in the sky did. When the Sun is low, its light comes in at a slant and your body blocks a long strip of ground. When the Sun is high, you block only a small patch."},{"type":"diagram","diagram":{"kind":"compare","left":{"label":"Morning","points":["Sun is low","Shadow is long"]},"right":{"label":"Noon","picture":"sun","points":["Sun is high","Shadow is short"]}},"caption":"The same child, two shadows"},{"type":"question","question":"Meena's shadow is shorter now than it was this morning. What has changed?","options":["The Sun is higher in the sky","The Sun has become brighter","Meena has moved closer to the Sun","The Sun has gone behind a cloud"],"correctIndex":0,"explanation":"A high Sun shines almost straight down, so Meena blocks less of the ground. How bright it is makes no difference to the length."}]}`;
 
 /**
- * Minimal retry prompt
- * @param outline - The lesson outline
- * @param title - The lesson title
- * @param error - The error from previous attempt
- * @param requestedType - Optional specific lesson type to generate (overrides auto-detection)
+ * @param topic User text, already wrapped
+ * @param format What the person picked, or undefined to let the AI choose
+ * @param previousError Why the last answer was rejected, when asking again
  */
-export function getCreativeRetryPrompt(outline: string, title: string, error: string, requestedType?: string): string {
-  // Use requested type if provided, otherwise auto-detect
-  const format = requestedType || detectContentFormat(outline);
-
-  return `Error: ${error}
-
-Fix and retry:
-Title: ${title}
-Request: ${outline}
-Format: ${format}
-
-Valid JSON:`;
-}
-
-/**
- * Get token estimates
- */
-export function getCreativeTokenEstimate() {
-  const systemPrompt = getCreativeSystemPrompt();
-  const avgUserPrompt = 400; // Average with example
-
-  return {
-    system: Math.ceil(systemPrompt.length / 4),
-    user: Math.ceil(avgUserPrompt / 4),
-    total: Math.ceil((systemPrompt.length + avgUserPrompt) / 4),
-  };
+export function getUserPrompt(topic: string, format?: string, previousError?: string): string {
+  const shape = SHAPES[format as LessonFormat];
+  return [
+    previousError && `Your previous answer was rejected: ${previousError}\nFix that and answer again.`,
+    `Topic:\n${topic}`,
+    shape ? `Use this format: ${shape}` : 'Choose the format that teaches this topic best. Most topics want flexible.',
+  ].filter(Boolean).join('\n\n');
 }

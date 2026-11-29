@@ -32,32 +32,13 @@ export const LessonSchema = z.object({
  */
 export type Lesson = z.infer<typeof LessonSchema>;
 
-/**
- * Array of lessons schema for validating multiple lessons
- */
-export const LessonsArraySchema = z.array(LessonSchema);
-
-export interface CreateLessonRequest {
-  outline: string;
+export interface LessonPage {
+  lessons: Lesson[];
+  /** Pass back as `before` for the next page; null on the last one. */
+  nextCursor: string | null;
 }
 
-export interface CreateLessonResponse {
-  id: string;
-  title: string;
-  status: LessonStatus;
-}
-
-export interface LessonGenerationResult {
-  success: boolean;
-  title: string;
-  content?: string;
-  error?: string;
-  metadata?: {
-    lessonType?: string;
-    approach?: string;
-    generatedAt?: string;
-    correlationId?: string;
-    duration?: number;
-    tokens?: number;
-  };
-}
+export type LessonGenerationResult =
+  | { success: true; title: string; content: string; lessonType: string }
+  /** retryable: the provider failed, so the same request may work later. */
+  | { success: false; retryable: boolean };

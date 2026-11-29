@@ -1,110 +1,90 @@
-/**
- * Tests for AI Model Factory
- */
-
-import { describe, it, expect, beforeEach } from 'vitest';
-import {
-  createModelProvider,
-  clearModelRegistry,
-  getModelProvider,
-} from '@/lib/ai/models/factory';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createModelProvider } from '@/lib/ai/models/factory';
 import { GeminiModelProvider } from '@/lib/ai/models/gemini';
 import { OpenAIModelProvider } from '@/lib/ai/models/openai';
 
-describe('AI Model Factory', () => {
-  beforeEach(() => {
-    clearModelRegistry();
+afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+
+describe('AI model factory', () => {
+  it.each([['gemini', 'gemini-4-hydrogen', GeminiModelProvider], ['openai', 'gpt-4o', OpenAIModelProvider]] as const)('creates %s', (provider, modelName, type) => {
+    const made = createModelProvider({ provider, modelName, apiKey: 'test-key' });
+    expect(made).toBeInstanceOf(type);
+    expect(made.getModelName()).toBe(modelName);
   });
 
-  describe('createModelProvider', () => {
-    it('should create Gemini provider', () => {
-      const provider = createModelProvider({
-        provider: 'gemini',
-        modelName: 'gemini-2.5-flash',
-        apiKey: 'test-key',
-      });
-
-      expect(provider).toBeInstanceOf(GeminiModelProvider);
-      expect(provider.getModelName()).toBe('gemini-2.5-flash');
-      expect(provider.getProviderName()).toBe('gemini');
-    });
-
-    it('should create OpenAI provider', () => {
-      const provider = createModelProvider({
-        provider: 'openai',
-        modelName: 'gpt-4o',
-        apiKey: 'test-key',
-      });
-
-      expect(provider).toBeInstanceOf(OpenAIModelProvider);
-      expect(provider.getModelName()).toBe('gpt-4o');
-      expect(provider.getProviderName()).toBe('openai');
-    });
-
-    it('should throw error for unsupported provider', () => {
-      expect(() =>
-        createModelProvider({
-          provider: 'anthropic',
-          modelName: 'claude-3',
-          apiKey: 'test-key',
-        })
-      ).toThrow('Anthropic provider not yet implemented');
-    });
+  it('rejects an unknown provider and a missing key', () => {
+    expect(() => createModelProvider({ provider: 'nope' as never, modelName: 'm', apiKey: 'k' })).toThrow('Unknown AI provider');
+    expect(() => createModelProvider({ provider: 'gemini', modelName: 'm', apiKey: '' })).toThrow('API key is required');
   });
 
-  describe('getModelProvider', () => {
-    it('should cache provider instances', () => {
-      const provider1 = getModelProvider({
-        provider: 'gemini',
-        modelName: 'gemini-2.5-flash',
-        apiKey: 'test-key',
-      });
-
-      const provider2 = getModelProvider({
-        provider: 'gemini',
-        modelName: 'gemini-2.5-flash',
-        apiKey: 'test-key',
-      });
-
-      // Should return same instance
-      expect(provider1).toBe(provider2);
-    });
-
-    it('should create different instances for different configs', () => {
-      const provider1 = getModelProvider({
-        provider: 'gemini',
-        modelName: 'gemini-2.5-flash',
-        apiKey: 'test-key',
-      });
-
-      const provider2 = getModelProvider({
-        provider: 'openai',
-        modelName: 'gpt-4o',
-        apiKey: 'test-key',
-      });
-
-      expect(provider1).not.toBe(provider2);
-    });
+  it('needs no key until it is used, then reuses one instance', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const { getModelProvider } = await import('@/lib/ai/models/factory');
+    expect(() => getModelProvider()).toThrow('API key is required');
+    vi.stubEnv('GEMINI_API_KEY', 'k');
+    expect(getModelProvider()).toBe(getModelProvider());
   });
 
-  describe('clearModelRegistry', () => {
-    it('should clear cached providers', () => {
-      const provider1 = getModelProvider({
-        provider: 'gemini',
-        modelName: 'gemini-2.5-flash',
-        apiKey: 'test-key',
-      });
+  it('asks Gemini with room for a whole lesson and reads the answer back', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'thought', thought: true }, { text: ' {"a":1} ' }] }, finishReason: 'MAX_TOKENS' }],
+      usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5, thoughtsTokenCount: 7, cachedContentTokenCount: 2 },
+    }), { headers: { 'content-type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const answer = await new GeminiModelProvider('k', 'gemini-4-hydrogen').generateText({ prompt: 'p', systemPrompt: 's', config: { temperature: 0.3 } });
+    vi.unstubAllGlobals();
 
-      clearModelRegistry();
-
-      const provider2 = getModelProvider({
-        provider: 'gemini',
-        modelName: 'gemini-2.5-flash',
-        apiKey: 'test-key',
-      });
-
-      // Should be different instances after clearing
-      expect(provider1).not.toBe(provider2);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain('/gemini-4-hydrogen:generateContent');
+    expect(JSON.parse(String(init!.body))).toMatchObject({
+      systemInstruction: { parts: [{ text: 's' }] },
+      generationConfig: { maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: 'LOW' } },
     });
+    expect(String(init!.body)).not.toContain('temperature');
+    expect(answer).toEqual({ text: '{"a":1}', model: 'gemini-4-hydrogen', tokensUsed: { input: 10, output: 12, cached: 2 }, truncated: true });
   });
+
+  const reply = (status: number, body: object) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  const good = { candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }] };
+  const askGemini = (modelName = 'gemini-4-hydrogen') => new GeminiModelProvider('k', modelName).generateText({ prompt: 'p', systemPrompt: 's', config: {} });
+
+  it.each([503, 429])('falls back to the lite model when the newest one answers %i', async (status) => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async (url) => (String(url).includes('lite') ? reply(200, good) : reply(status, { error: { code: status, message: 'busy' } }))));
+    expect(await askGemini()).toMatchObject({ text: 'ok', model: 'gemini-3.5-flash-lite' });
+    vi.unstubAllGlobals();
+  }, 20_000);
+
+  it('waits out a short per-minute limit, but not a daily one', async () => {
+    vi.useFakeTimers();
+    const limited = (delay: string) => reply(429, { error: { code: 429, message: 'quota', details: [{ retryDelay: delay }] } });
+    const answers = [limited('39050s'), limited('4s'), reply(200, good)];
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => answers.shift()!));
+    const waiting = askGemini();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await waiting).model).toBe('gemini-3.5-flash-lite');
+
+    const fetchMock = vi.fn<typeof fetch>(async () => limited('39050s'));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(askGemini()).rejects.toThrow('quota');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('falls back when the network gives up', async () => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async (url) => {
+      if (String(url).includes('lite')) return reply(200, good);
+      throw new DOMException('aborted', 'AbortError');
+    }));
+    expect((await askGemini()).model).toBe('gemini-3.5-flash-lite');
+    vi.unstubAllGlobals();
+  }, 20_000);
+
+  it('does not hide a bad key behind the fallback', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => reply(400, { error: { code: 400, message: 'API key not valid' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(askGemini()).rejects.toThrow('API key not valid');
+    expect(fetchMock.mock.calls.every(([url]) => String(url).includes('hydrogen'))).toBe(true);
+    vi.unstubAllGlobals();
+  }, 20_000);
 });

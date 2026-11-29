@@ -96,7 +96,7 @@ describe('Lesson Content Validation', () => {
       const result = validateFlexibleLesson(lesson);
 
       expect(result.isValid).toBe(true);
-      expect(result.data?.sections[0].blocks[0].type).toBe('visual');
+      expect(result.data?.type === 'flexible' && result.data.sections[0].blocks[0].type).toBe('visual');
     });
 
     it('should validate question block with options', () => {
@@ -174,7 +174,7 @@ describe('Lesson Content Validation', () => {
       const result = validateFlexibleLesson(lesson);
 
       expect(result.isValid).toBe(true);
-      expect(result.data?.conclusion).toBeDefined();
+      expect(result.data?.type === 'flexible' && result.data.conclusion).toBeTruthy();
     });
 
     it('should reject invalid block type', () => {

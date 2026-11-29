@@ -10,6 +10,7 @@
  */
 
 import { z } from 'zod';
+import { PictureSchema } from './diagram';
 
 // ============================================================================
 // BASE SCHEMAS
@@ -56,6 +57,7 @@ const FlashcardSchema = z.object({
   back: z.string().describe('Back of the card (answer/definition)'),
   image: ImageSchema.optional().describe('Optional image'),
   hint: z.string().optional().describe('Optional hint'),
+  picture: PictureSchema,
 });
 
 const FlashcardLessonSchema = z.object({
@@ -172,7 +174,7 @@ export type MatchingLesson = z.infer<typeof MatchingLessonSchema>;
 // UNION TYPE FOR ALL LESSON TYPES
 // ============================================================================
 
-export const LessonContentSchema = z.discriminatedUnion('type', [
+const LessonContentSchema = z.discriminatedUnion('type', [
   QuizLessonSchema,
   FlashcardLessonSchema,
   MathPracticeLessonSchema,
@@ -210,32 +212,4 @@ export function validateLessonContent(json: unknown): {
       error: error instanceof Error ? error.message : 'Unknown validation error',
     };
   }
-}
-
-// ============================================================================
-// TYPE GUARDS
-// ============================================================================
-
-export function isQuizLesson(content: LessonContent): content is QuizLesson {
-  return content.type === 'quiz';
-}
-
-export function isFlashcardLesson(content: LessonContent): content is FlashcardLesson {
-  return content.type === 'flashcard';
-}
-
-export function isMathLesson(content: LessonContent): content is MathPracticeLesson {
-  return content.type === 'math';
-}
-
-export function isReadingLesson(content: LessonContent): content is ReadingLesson {
-  return content.type === 'reading';
-}
-
-export function isInteractiveLesson(content: LessonContent): content is InteractiveLesson {
-  return content.type === 'interactive';
-}
-
-export function isMatchingLesson(content: LessonContent): content is MatchingLesson {
-  return content.type === 'matching';
 }

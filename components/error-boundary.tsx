@@ -8,6 +8,7 @@
  */
 
 import React, { Component, ReactNode } from 'react';
+import { Notice } from './notice';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -59,38 +60,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
       // Default fallback UI
       return (
-        <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-red-50 to-orange-50 p-4">
-          <div className="max-w-md w-full bg-white rounded-2xl shadow-playful p-8 text-center space-y-4">
-            <div className="text-6xl">😔</div>
-            <h2 className="text-2xl font-bold text-gray-800 font-display">
-              Oops! Something went wrong
-            </h2>
-            <p className="text-gray-600 font-body">
-              We encountered an unexpected error. Don't worry, we're working on it!
-            </p>
-            {process.env.NODE_ENV === 'development' && this.state.error && (
-              <details className="text-left">
-                <summary className="cursor-pointer text-sm text-gray-500 hover:text-gray-700">
-                  Error details (development only)
-                </summary>
-                <pre className="mt-2 text-xs bg-gray-100 p-3 rounded overflow-auto max-h-40">
-                  {this.state.error.toString()}
-                  {'\n'}
-                  {this.state.error.stack}
-                </pre>
-              </details>
-            )}
-            <button
-              onClick={() => {
-                this.setState({ hasError: false, error: null });
-                window.location.reload();
-              }}
-              className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl px-6 py-3 font-bold transition-all duration-200 hover:scale-105"
-            >
-              Reload Page
-            </button>
-          </div>
-        </div>
+        <Notice
+          mood="sad"
+          title="Something went wrong"
+          text="Reload the page to try again."
+          detail={process.env.NODE_ENV === 'development' ? this.state.error?.stack : null}
+          action={<button onClick={() => window.location.reload()} className="btn btn-primary">Reload page</button>}
+        />
       );
     }
 
@@ -110,36 +86,13 @@ interface LessonErrorBoundaryProps {
 
 export function LessonErrorBoundary({ children, lessonId, onError }: LessonErrorBoundaryProps) {
   const fallback = (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-purple-50 p-4">
-      <div className="max-w-md w-full bg-white rounded-2xl shadow-playful p-8 text-center space-y-4">
-        <div className="text-6xl">📚</div>
-        <h2 className="text-2xl font-bold text-gray-800 font-display">
-          Lesson Loading Error
-        </h2>
-        <p className="text-gray-600 font-body">
-          We couldn't load this lesson. It might be corrupted or in an unsupported format.
-        </p>
-        {lessonId && (
-          <p className="text-sm text-gray-500">
-            Lesson ID: {lessonId}
-          </p>
-        )}
-        <div className="flex gap-3 justify-center">
-          <button
-            onClick={() => window.location.reload()}
-            className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white rounded-xl px-6 py-3 font-bold transition-all duration-200 hover:scale-105"
-          >
-            Try Again
-          </button>
-          <a
-            href="/"
-            className="bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white rounded-xl px-6 py-3 font-bold transition-all duration-200 hover:scale-105"
-          >
-            Go Home
-          </a>
-        </div>
-      </div>
-    </div>
+    <Notice
+      mood="sad"
+      title="This lesson will not open"
+      text="It may be damaged or in a format Spark cannot read."
+      detail={lessonId ? `Lesson ID: ${lessonId}` : null}
+      action={<button onClick={() => window.location.reload()} className="btn btn-primary">Try again</button>}
+    />
   );
 
   return (

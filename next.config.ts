@@ -3,10 +3,13 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
 
+  // Pins the root here, so a lockfile in the parent folder is ignored.
+  turbopack: { root: __dirname },
+
   // Performance optimizations
   experimental: {
     // Enable optimized package imports for better tree-shaking
-    optimizePackageImports: ['framer-motion', 'lucide-react'],
+    optimizePackageImports: ['lucide-react'],
   },
 
   // Production optimizations
@@ -59,8 +62,8 @@ const nextConfig: NextConfig = {
               "default-src 'self'",
               // Allow inline styles for Tailwind and external stylesheets from Google Fonts
               "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-              // Allow scripts from self, inline scripts (for Next.js), and eval (for development)
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+              // React only needs eval in development
+              `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
               // Allow images from self, data URIs (for SVGs), and https sources
               "img-src 'self' data: https:",
               // Allow fonts from self, data URIs, and Google Fonts

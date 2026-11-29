@@ -11,6 +11,7 @@
  */
 
 import { z } from 'zod';
+import { DiagramSchema, PictureSchema } from './diagram';
 
 // ============================================================================
 // BASE COMPONENTS (Building Blocks)
@@ -19,12 +20,6 @@ import { z } from 'zod';
 const ImageSchema = z.object({
   src: z.string(),
   alt: z.string(),
-});
-
-const VideoSchema = z.object({
-  url: z.string().optional(),
-  placeholder: z.string().optional(),
-  description: z.string().optional(),
 });
 
 // Text block with formatting
@@ -49,7 +44,6 @@ const QuestionBlockSchema = z.object({
   question: z.string(),
   options: z.array(z.string()).optional(),
   correctIndex: z.number().optional(),
-  allowMultiple: z.boolean().optional(),
   explanation: z.string().optional(),
 });
 
@@ -93,6 +87,20 @@ const CalloutBlockSchema = z.object({
   content: z.string(),
 });
 
+// A diagram's facts; Spark draws it
+const DiagramBlockSchema = z.object({
+  type: z.literal('diagram'),
+  diagram: DiagramSchema,
+  caption: z.string().optional(),
+});
+
+// A picture from Spark's library
+const PictureBlockSchema = z.object({
+  type: z.literal('picture'),
+  picture: PictureSchema,
+  caption: z.string().optional(),
+});
+
 // Union of all block types
 const ContentBlockSchema = z.discriminatedUnion('type', [
   TextBlockSchema,
@@ -103,6 +111,8 @@ const ContentBlockSchema = z.discriminatedUnion('type', [
   TakeawayBlockSchema,
   StoryBlockSchema,
   CalloutBlockSchema,
+  DiagramBlockSchema,
+  PictureBlockSchema,
 ]);
 
 export type ContentBlock = z.infer<typeof ContentBlockSchema>;
@@ -131,7 +141,7 @@ const FlexibleLessonSchema = z.object({
   sections: z.array(z.object({
     heading: z.string().optional(),
     blocks: z.array(ContentBlockSchema),
-  })),
+  })).min(1),
   conclusion: z.object({
     summary: z.string().optional(),
     nextSteps: z.array(z.string()).optional(),
@@ -154,7 +164,7 @@ const QuizLessonSchema = z.object({
     correctIndex: z.number(),
     explanation: z.string().optional(),
     image: ImageSchema.optional(),
-  })),
+  })).min(1),
 });
 
 const FlashcardLessonSchema = z.object({
@@ -166,7 +176,8 @@ const FlashcardLessonSchema = z.object({
     back: z.string(),
     hint: z.string().optional(),
     image: ImageSchema.optional(),
-  })),
+    picture: PictureSchema,
+  })).min(1),
 });
 
 const MathPracticeLessonSchema = z.object({
@@ -180,7 +191,7 @@ const MathPracticeLessonSchema = z.object({
     hint: z.string().optional(),
     explanation: z.string().optional(),
     image: ImageSchema.optional(),
-  })),
+  })).min(1),
 });
 
 export type QuizLesson = z.infer<typeof QuizLessonSchema>;
@@ -191,7 +202,7 @@ export type MathPracticeLesson = z.infer<typeof MathPracticeLessonSchema>;
 // MAIN SCHEMA (All Types)
 // ============================================================================
 
-export const LessonContentSchemaV2 = z.discriminatedUnion('type', [
+const LessonContentSchemaV2 = z.discriminatedUnion('type', [
   FlexibleLessonSchema,  // Primary format
   QuizLessonSchema,      // Keep for simple quizzes
   FlashcardLessonSchema, // Keep for flashcards
@@ -204,70 +215,10 @@ export type LessonContentV2 = z.infer<typeof LessonContentSchemaV2>;
 // VALIDATION & TYPE GUARDS
 // ============================================================================
 
-export function validateLessonContentV2(json: unknown): {
-  isValid: boolean;
-  data?: LessonContentV2;
-  error?: string;
-} {
-  try {
-    const data = LessonContentSchemaV2.parse(json);
-    return { isValid: true, data };
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      return {
-        isValid: false,
-        error: error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join(', '),
-      };
-    }
-    return {
-      isValid: false,
-      error: error instanceof Error ? error.message : 'Unknown validation error',
-    };
-  }
-}
-
-// Validate specifically for flexible lessons (alias for backward compatibility)
-export function validateFlexibleLesson(json: unknown): {
-  isValid: boolean;
-  data?: FlexibleLesson | LessonContentV2;
-  error?: string;
-} {
-  // First try to validate as flexible lesson
-  try {
-    const data = FlexibleLessonSchema.parse(json);
-    return { isValid: true, data };
-  } catch (flexError) {
-    // If that fails, try full v2 schema (includes legacy types)
-    try {
-      const data = LessonContentSchemaV2.parse(json);
-      return { isValid: true, data };
-    } catch (error) {
-      if (error instanceof z.ZodError) {
-        return {
-          isValid: false,
-          error: error.issues.map(e => `${e.path.join('.')}: ${e.message}`).join(', '),
-        };
-      }
-      return {
-        isValid: false,
-        error: error instanceof Error ? error.message : 'Unknown validation error',
-      };
-    }
-  }
-}
-
-export function isFlexibleLesson(content: any): content is FlexibleLesson {
-  return content && content.type === 'flexible';
-}
-
-export function isQuizLesson(content: any): content is QuizLesson {
-  return content && content.type === 'quiz';
-}
-
-export function isFlashcardLesson(content: any): content is FlashcardLesson {
-  return content && content.type === 'flashcard';
-}
-
-export function isMathLesson(content: any): content is MathPracticeLesson {
-  return content && content.type === 'math';
+/** Validates what the generator produces. */
+export function validateFlexibleLesson(json: unknown): { isValid: boolean; data?: LessonContentV2; error?: string } {
+  const result = LessonContentSchemaV2.safeParse(json);
+  return result.success
+    ? { isValid: true, data: result.data }
+    : { isValid: false, error: result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join(', ') };
 }

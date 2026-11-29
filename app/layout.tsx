@@ -1,15 +1,12 @@
-import type { Metadata } from "next";
-import { Inter, Baloo_2, Fredoka } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque, Figtree, Mukta } from "next/font/google";
 import { ThemeProvider } from "next-themes";
+import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 import { OrganizationSchema, WebsiteSchema } from "@/components/structured-data";
 
-const defaultUrl = process.env.VERCEL_URL
-  ? `https://${process.env.VERCEL_URL}`
-  : "http://localhost:3000";
-
 export const metadata: Metadata = {
-  metadataBase: new URL(defaultUrl),
+  metadataBase: new URL(siteUrl),
   title: {
     default: "Spark - Ignite Learning for Indian Students",
     template: "%s | Spark"
@@ -44,7 +41,7 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
     alternateLocale: ["hi_IN", "en_US"],
-    url: defaultUrl,
+    url: siteUrl,
     siteName: "Spark",
     title: "Spark - Ignite Learning for Indian Students",
     description: "AI-powered educational platform designed for Indian students and teachers. Create engaging, interactive lessons with games, quizzes, and rewards.",
@@ -64,7 +61,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Spark - Ignite Learning for Indian Students",
     description: "AI-powered educational platform designed for Indian students and teachers. Create engaging, interactive lessons.",
-    images: ["/twitter-image.png"],
+    images: ["/og-image.png"],
     creator: "@sparkedu",
     site: "@sparkedu",
   },
@@ -74,15 +71,6 @@ export const metadata: Metadata = {
     capable: true,
     title: "Spark",
     statusBarStyle: "black-translucent",
-  },
-
-  // Verification for search engines
-  verification: {
-    google: "your-google-verification-code",
-    yandex: "your-yandex-verification-code",
-    other: {
-      "msvalidate.01": "your-bing-verification-code",
-    },
   },
 
   // Robots
@@ -114,60 +102,42 @@ export const metadata: Metadata = {
   manifest: "/manifest.json",
 };
 
-// Kid-Friendly Display Font - For headlines and fun elements
-const fontDisplay = Baloo_2({
-  variable: "--font-display",
-  weight: ["400", "500", "600", "700", "800"],
-  display: "swap",
-  subsets: ["latin"],
-});
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  // The header is navy in both themes.
+  themeColor: "#1f2b4d",
+};
 
-// Primary Font - Playful and readable
-const fontPrimary = Fredoka({
-  variable: "--font-primary",
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-  subsets: ["latin"],
-});
-
-// Body Font - Clean and professional
-const fontBody = Inter({
-  variable: "--font-body",
-  weight: ["400", "500", "600", "700"],
-  display: "swap",
-  subsets: ["latin"],
-});
+const fontDisplay = Bricolage_Grotesque({ variable: "--font-display", display: "swap", subsets: ["latin"] });
+const fontBody = Figtree({ variable: "--font-body", display: "swap", subsets: ["latin"] });
+// Lesson text is often Hindi; neither Latin face covers Devanagari.
+const fontHindi = Mukta({ variable: "--font-hindi", weight: ["400", "600"], display: "swap", subsets: ["devanagari"], preload: false });
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const defaultUrl = process.env.VERCEL_URL
-    ? `https://${process.env.VERCEL_URL}`
-    : "http://localhost:3000";
-
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={`${fontDisplay.variable} ${fontBody.variable} ${fontHindi.variable}`}>
       <head>
         {/* Structured Data for SEO */}
-        <OrganizationSchema url={defaultUrl} />
-        <WebsiteSchema url={defaultUrl} />
+        <OrganizationSchema url={siteUrl} />
+        <WebsiteSchema url={siteUrl} />
       </head>
       <body
-        className={`${fontDisplay.variable} ${fontPrimary.variable} ${fontBody.variable} font-body antialiased`}
         suppressHydrationWarning
       >
         <ThemeProvider
           attribute="class"
-          defaultTheme="dark"
+          defaultTheme="system"
           enableSystem
           storageKey="spark-theme"
         >
           {/* Skip to main content for accessibility */}
           <a
             href="#main-content"
-            className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-purple-600 focus:text-white focus:rounded-lg focus:shadow-lg"
+            className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:font-semibold focus:text-[#1f2b4d]"
           >
             Skip to main content
           </a>
