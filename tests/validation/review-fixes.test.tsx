@@ -5,13 +5,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 const h = vi.hoisted(() => ({
   generate: vi.fn(),
   modelText: vi.fn(),
-  cacheSet: vi.fn(),
-  cacheGet: vi.fn(),
   withContent: vi.fn(),
   status: vi.fn(),
 }));
 vi.mock('@/lib/ai/models/factory', () => ({ getModelProvider: () => ({ getModelName: () => 'gemini-4-hydrogen', generateText: h.modelText }) }));
-vi.mock('@/lib/ai/semantic-cache', () => ({ aiCache: { get: h.cacheGet, set: h.cacheSet } }));
 vi.mock('@/lib/db/lessons-server', () => ({ completeLesson: h.withContent, failLesson: h.status }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: async () => ({ from: () => ({ insert: async () => ({ error: null }) }) }) }));
 
@@ -34,7 +31,6 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
   Object.values(h).forEach((f) => f.mockReset());
-  h.cacheGet.mockResolvedValue(null);
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
@@ -58,17 +54,6 @@ describe('generation', () => {
     }
   });
 
-  it('#15 caches only valid answers, keyed by model', async () => {
-    h.modelText.mockResolvedValueOnce(reply('not json')).mockResolvedValueOnce(reply(VALID));
-    await generateLessonJson('planets', 'quiz');
-    expect(h.cacheSet.mock.calls.map((c) => c[2].text)).not.toContain('not json');
-    h.cacheSet.mockClear();
-    h.modelText.mockResolvedValueOnce(reply(VALID));
-    await generateLessonJson('planets', 'quiz');
-    expect(h.cacheSet.mock.calls.map((c) => c[2].text)).toContain(VALID);
-    expect(h.cacheSet.mock.calls[0][1].model).toBe('gemini-4-hydrogen');
-  });
-
   it('retries only when the provider failed, not when its answers were bad', async () => {
     h.modelText.mockRejectedValue(new Error('503'));
     expect(await generateLessonJson('planets')).toEqual({ success: false, retryable: true });
@@ -77,17 +62,10 @@ describe('generation', () => {
     expect(h.modelText).toHaveBeenCalledTimes(3);
   });
 
-  it('does not keep what the fallback model wrote', async () => {
-    h.modelText.mockResolvedValueOnce({ ...reply(VALID), model: 'gemini-3.5-flash-lite' });
-    expect(await generateLessonJson('planets', 'quiz')).toMatchObject({ success: true });
-    expect(h.cacheSet).not.toHaveBeenCalled();
-  });
-
-  it.each([['the AI', reply('```json\n{"type":"refused"}\n```')], ['the provider', { ...reply(''), blocked: true }]])('a refusal by %s ends it at once, and is not kept', async (_, answer) => {
+  it.each([['the AI', reply('```json\n{"type":"refused"}\n```')], ['the provider', { ...reply(''), blocked: true }]])('a refusal by %s ends it at once', async (_, answer) => {
     h.modelText.mockResolvedValue(answer);
     expect(await generateLessonJson('planets', 'quiz')).toEqual({ success: false, retryable: false, refused: true });
     expect(h.modelText).toHaveBeenCalledTimes(1);
-    expect(h.cacheSet).not.toHaveBeenCalled();
   });
 
   it('#14 rejects empty lessons', () => {

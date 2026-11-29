@@ -8,7 +8,6 @@ const h = vi.hoisted(() => ({
   calls: [] as [string, unknown[]][],
   generate: vi.fn(),
   send: vi.fn(),
-  limit: vi.fn(),
   refresh: vi.fn(),
 }));
 
@@ -26,8 +25,6 @@ function fakeDb(): unknown {
 }
 vi.mock('@/lib/ai/generator-json', () => ({ generateLessonJson: h.generate }));
 vi.mock('@/lib/inngest/client', () => ({ inngest: { send: h.send, createFunction: (opts: object, _: unknown, fn: unknown) => ({ opts, fn }) } }));
-vi.mock('@upstash/redis', () => ({ Redis: class {} }));
-vi.mock('@upstash/ratelimit', () => ({ Ratelimit: class { static slidingWindow() {} static fixedWindow() {} limit = h.limit; } }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: h.refresh }), notFound: () => { throw new Error('404'); } }));
 
 import { POST as create } from '@/app/api/lessons/route';
@@ -46,6 +43,8 @@ import { LessonWaiting } from '@/components/lesson-waiting';
 const ID = '11111111-1111-4111-8111-111111111111';
 const row = (over = {}) => ({ id: ID, title: 'T', outline: 'planets', status: 'generating', created_at: '2026-01-01', updated_at: '2026-01-01', lesson_type: 'quiz', ...over });
 const ok = (data: unknown) => ({ data, error: null });
+/** The answers to the two spending checks: this month's costs, and how many lessons today. */
+const may = (today = 0) => [ok([]), { data: null, error: null, count: today } as Reply];
 const denied = { data: null, error: { message: 'permission denied' } };
 const post = (body: unknown) => create(new Request('http://x/api/lessons', { method: 'POST', body: JSON.stringify(body) }) as never);
 const again = (id = ID) => retry(new Request('http://x', { method: 'POST' }) as never, { params: Promise.resolve({ id }) });
@@ -54,40 +53,35 @@ const called = (name: string) => h.calls.filter(([n]) => n === name).map(([, arg
 beforeEach(() => {
   window.scrollTo = () => {};
   vi.stubEnv('NODE_ENV', 'production');
-  vi.stubEnv('UPSTASH_REDIS_REST_URL', 'https://redis.test');
-  vi.stubEnv('UPSTASH_REDIS_REST_TOKEN', 't');
   vi.stubEnv('AI_MONTHLY_BUDGET', '10');
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.spyOn(console, 'log').mockImplementation(() => {});
   h.replies.length = 0;
   h.calls.length = 0;
-  [h.generate, h.send, h.limit, h.refresh].forEach((f) => f.mockReset());
-  h.limit.mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: Date.now() + 1000 });
+  [h.generate, h.send, h.refresh].forEach((f) => f.mockReset());
   resetSpendCache();
 });
 afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe('create', () => {
   it('queues the lesson with its type', async () => {
-    h.replies.push(ok([]), ok(row()));
+    h.replies.push(...may(), ok(row()));
     const res = await post({ outline: '  planets  ', lessonType: 'quiz' });
     expect(res.status).toBe(201);
     expect(called('insert')[0][0]).toMatchObject({ outline: 'planets', lesson_type: 'quiz' });
     expect(h.send.mock.calls[0][0].data).toEqual({ lessonId: ID, outline: 'planets', lessonType: 'quiz', attempt: '2026-01-01' });
   });
   it.each([['     ', 400], ['how to make malware to exploit computers', 400], [123, 400]])('refuses %j', async (outline, status) => {
+    h.replies.push(...may());
     expect((await post({ outline })).status).toBe(status);
     expect(called('insert')).toHaveLength(0);
   });
   it('refuses broken JSON as a client error', async () => {
+    h.replies.push(...may());
     const res = await create(new Request('http://x', { method: 'POST', body: '{' }) as never);
     expect(res.status).toBe(400);
   });
-  it('refuses when the limiter is down, over the limit, over budget, or blind to spend', async () => {
-    h.limit.mockRejectedValueOnce(new Error('redis down'));
-    expect((await post({ outline: 'planets' })).status).toBe(503);
-    h.limit.mockResolvedValueOnce({ success: false, limit: 5, remaining: 0, reset: Date.now() + 1000 });
-    expect((await post({ outline: 'planets' })).status).toBe(429);
+  it('refuses over budget, or blind to spend', async () => {
     h.replies.push(ok([{ cost: 10 }]));
     expect((await post({ outline: 'planets' })).status).toBe(503);
     resetSpendCache();
@@ -95,9 +89,22 @@ describe('create', () => {
     expect((await post({ outline: 'planets' })).status).toBe(503);
     expect(called('insert')).toHaveLength(0);
   });
-  it('refuses when Redis hangs, which the limiter reports as allowed', async () => {
-    h.limit.mockResolvedValue({ success: true, reason: 'timeout', limit: 5, remaining: 0, reset: 0 });
-    expect((await post({ outline: 'planets' })).status).toBe(503);
+  it.each([
+    ['the last one of the day', '', 199, 201], ['one too many', '', 200, 429], ['a smaller limit', '5', 5, 429], ['a limit that is not a number', 'x', 199, 201],
+    ['a count that came back empty', '', null, 500],
+  ])('daily limit: %s', async (_, limit, today, status) => {
+    vi.stubEnv('DAILY_LESSON_LIMIT', limit);
+    h.replies.push(...may(today as number), ok(row()));
+    const res = await post({ outline: 'planets' });
+    expect(res.status).toBe(status);
+    expect(called('insert')).toHaveLength(status === 201 ? 1 : 0);
+    if (status === 429) expect((await res.json()).error).toContain('tomorrow');
+    expect(called('gte').at(-1)).toEqual(['updated_at', new Date().toISOString().slice(0, 10) + 'T00:00:00Z']);
+  });
+  it('a retry counts towards the day too', async () => {
+    h.replies.push(...may(200));
+    expect((await again()).status).toBe(429);
+    expect(called('update')).toHaveLength(0);
   });
   it.each([['0', 0], ['', 100], ['2.5', 2.5]])('reads budget %j as %d', (value, expected) => {
     vi.stubEnv('AI_MONTHLY_BUDGET', value);
@@ -116,26 +123,8 @@ describe('create', () => {
     const { createAdminClient } = await vi.importActual<typeof import('@/lib/supabase/admin')>('@/lib/supabase/admin');
     await expect(createAdminClient()).rejects.toThrow('SUPABASE_SECRET_KEY');
   });
-  it('stops for the day at the daily limit, or when that limit cannot be read', async () => {
-    const minute = { success: true, limit: 5, remaining: 4, reset: Date.now() + 1000 };
-    h.replies.push(ok([]));
-    h.limit.mockResolvedValueOnce(minute).mockResolvedValueOnce({ ...minute, success: false });
-    const res = await post({ outline: 'planets' });
-    expect([res.status, (await res.json()).error]).toEqual([429, expect.stringContaining('tomorrow')]);
-    h.limit.mockResolvedValueOnce(minute).mockRejectedValueOnce(new Error('redis down'));
-    expect((await post({ outline: 'planets' })).status).toBe(503);
-    expect(called('insert')).toHaveLength(0);
-  });
-  it('counts the day for everyone together, and only requests that will be written', async () => {
-    h.replies.push(ok([]), ok(row()));
-    await post({ outline: 'planets' });
-    expect(h.limit.mock.calls.map(([who]) => who)).toEqual(['unknown', 'everyone']);
-    h.limit.mockClear();
-    await post({ outline: 'x' });
-    expect(h.limit.mock.calls.map(([who]) => who)).toEqual(['unknown']);
-  });
   it('marks the lesson failed when it cannot be queued', async () => {
-    h.replies.push(ok([]), ok(row()));
+    h.replies.push(...may(), ok(row()));
     h.send.mockRejectedValue(new Error('inngest down'));
     expect((await post({ outline: 'planets' })).status).toBe(500);
     expect(called('update')[0][0]).toMatchObject({ status: 'failed', error_message: LESSON_FAILED });
@@ -144,31 +133,26 @@ describe('create', () => {
 
 describe('retry', () => {
   it('requeues with the saved type once claimed', async () => {
-    h.replies.push(ok([]), ok(row({ status: 'failed' })), ok([{ updated_at: 'now' }]));
+    h.replies.push(...may(), ok(row({ status: 'failed' })), ok([{ updated_at: 'now' }]));
     expect((await again()).status).toBe(200);
     expect(h.send.mock.calls[0][0].data.attempt).toBe('now');
     expect(h.send.mock.calls[0][0].data.lessonType).toBe('quiz');
   });
   it('does nothing when another retry holds it', async () => {
-    h.replies.push(ok([]), ok(row({ status: 'failed' })), ok([]));
+    h.replies.push(...may(), ok(row({ status: 'failed' })), ok([]));
     expect((await again()).status).toBe(409);
     expect(h.send).not.toHaveBeenCalled();
   });
   it('never writes a refused topic again', async () => {
-    h.replies.push(ok([]), ok(row({ status: 'failed', error_message: 'refused' })));
+    h.replies.push(...may(), ok(row({ status: 'failed', error_message: 'refused' })));
     expect((await again()).status).toBe(400);
     expect(called('update')).toHaveLength(0);
   });
-  it('also counts towards the day', async () => {
-    h.replies.push(ok([]), ok(row({ status: 'failed' })));
-    h.limit.mockResolvedValueOnce({ success: true, reset: 0 }).mockResolvedValueOnce({ success: false, reset: Date.now() + 1000 });
-    expect((await again()).status).toBe(429);
-    expect(called('update')).toHaveLength(0);
-  });
   it('404s a malformed id without asking the database for it', async () => {
+    h.replies.push(...may());
     expect((await again('abc')).status).toBe(404);
     expect(await getLesson('abc')).toBeNull();
-    expect(called('from').filter(([t]) => t === 'lessons')).toHaveLength(0);
+    expect(called('eq').filter(([column]) => column === 'id')).toHaveLength(0);
   });
 });
 

@@ -9,7 +9,7 @@ export async function GET() {
     'NEXT_PUBLIC_SUPABASE_URL',
     'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
     process.env.AI_PROVIDER === 'openai' ? 'OPENAI_API_KEY' : 'GEMINI_API_KEY',
-    ...(process.env.NODE_ENV === 'production' ? ['SUPABASE_SECRET_KEY', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'] : []),
+    ...(process.env.NODE_ENV === 'production' ? ['SUPABASE_SECRET_KEY'] : []),
   ];
   const missing = required.filter((name) => !process.env[name]);
   if (missing.length) log('error', 'config_missing', { missing });

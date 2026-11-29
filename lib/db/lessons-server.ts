@@ -53,6 +53,16 @@ export async function getLessons({ q, before }: { q?: string; before?: string } 
   return { lessons, nextCursor: rows.length > PAGE_SIZE ? page[PAGE_SIZE - 1].created_at : null };
 }
 
+/** Lessons created, retried or finished since midnight UTC (5:30 am in India), refused ones included: each was sent to the AI. */
+export async function countLessonsToday(): Promise<number> {
+  const supabase = await createAdminClient();
+  const midnight = `${new Date().toISOString().slice(0, 10)}T00:00:00Z`;
+  const { count, error } = await supabase.from('lessons').select('id', { count: 'exact', head: true }).gte('updated_at', midnight);
+  // A failed HEAD request carries no message, so a missing count is the only sure sign.
+  if (error || count === null) throw new Error(`Could not count lessons: ${error?.message}`);
+  return count;
+}
+
 export async function getPublishedLessons(): Promise<{ id: string; updated_at: string }[]> {
   const supabase = await createClient();
   return fetchAll((from, to) =>

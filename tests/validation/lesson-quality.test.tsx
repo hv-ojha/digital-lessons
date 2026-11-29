@@ -214,12 +214,6 @@ describe('asking the AI', () => {
     h.ask.mockResolvedValue(says('not json'));
     expect(await generateLessonJson('x')).toEqual({ success: false, retryable: false });
   });
-  it('caches only lessons without problems', async () => {
-    h.ask.mockResolvedValueOnce(says(good()));
-    await generateLessonJson('x');
-    const { isCacheable } = h.ask.mock.calls[0][0];
-    expect([isCacheable(JSON.stringify(good())), isCacheable(JSON.stringify(flexible(section(q())))), isCacheable('no')]).toEqual([true, false, false]);
-  });
   it.each([['🚀 Blast Off to the Planets!', 'Blast Off to the Planets'], ['"The Water Cycle"', 'The Water Cycle'], ['  ', 'Untitled lesson'], ["India's Rivers", "India's Rivers"], ['भारत की नदियाँ', 'भारत की नदियाँ']])('cleans the title %j', async (raw, title) => {
     h.ask.mockResolvedValueOnce(says({ ...good(), title: raw }));
     const result = await generateLessonJson('x');

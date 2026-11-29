@@ -14,7 +14,7 @@ npm run dev                  # http://localhost:3000
 
 Run the files in `supabase/migrations/` in order, in the Supabase SQL editor.
 
-`npm start` serves a production build, so run `npm run build` first. It counts as production: lessons are queued to Inngest, and Redis is required.
+`npm start` serves a production build, so run `npm run build` first. It counts as production: lessons are queued to Inngest.
 
 ## Deploy (Vercel)
 
@@ -25,14 +25,14 @@ Run the files in `supabase/migrations/` in order, in the Supabase SQL editor.
 
 ## How it works
 
-1. `POST /api/lessons` checks the rate limits (per minute and per day), the monthly budget and the topic, then stores the lesson as `generating`.
+1. `POST /api/lessons` checks the monthly budget, the daily limit and the topic, then stores the lesson as `generating`.
 2. `lib/lesson-generation-service.ts` queues it to Inngest, or writes it inline in local development.
 3. `lib/ai/generator-json.ts` asks for the whole lesson in one request. `lib/ai/lesson-quality.ts` checks it: flawed answers are sent back up to twice with the reason, options are shuffled, and untrustworthy questions and visuals are dropped. The AI answers `refused` for topics that are not for children; such lessons are hidden and cannot be retried.
 4. The result is saved. The home page updates live, and the lesson page opens by itself.
 
 | Where | What |
 |---|---|
-| `lib/ai/unified-call.ts` | The only door to the AI: security rules, cache, cost, logging |
+| `lib/ai/unified-call.ts` | The only door to the AI: security rules, cost, logging |
 | `lib/ai/prompts-creative.ts` | Lesson formats and prompts |
 | `types/diagram.ts` | What a diagram can say, and the names of all pictures. The AI never draws |
 | `components/journey/diagram.tsx`, `components/picture.tsx` | How diagrams and pictures look |

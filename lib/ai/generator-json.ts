@@ -56,11 +56,6 @@ async function generateContent({ outline, lessonType, lessonId, correlationId }:
       config: { temperature: 0.3 },
       correlationId,
       lessonId,
-      useCache: attempt === 1,
-      isCacheable: (answer) => {
-        const { data } = parseLesson(answer);
-        return !!data && findProblems(data).length === 0;
-      },
     }).catch((error) => {
       // A lesson with small flaws is in hand: better than failing because the AI went away while improving it.
       if (best) return { text: '', truncated: false, blocked: false };

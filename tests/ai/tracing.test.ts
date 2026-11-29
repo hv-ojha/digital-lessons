@@ -1,6 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
-vi.mock('@/lib/ai/semantic-cache', () => ({ aiCache: { get: async () => null, set: async () => {} } }));
 vi.mock('@/lib/ai/cost-tracker', () => ({ calculateCost: () => 0, recordCost: async () => {} }));
 const generateText = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/ai/models/factory', () => ({ getModelProvider: () => ({ getModelName: () => 'm', generateText }) }));

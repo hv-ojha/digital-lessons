@@ -6,7 +6,6 @@ import { refuseToSpend, serverError } from '@/lib/api';
 import { createLesson, getLessons } from '@/lib/db/lessons-server';
 import { generateLesson } from '@/lib/lesson-generation-service';
 import { REFUSED_TEXT } from '@/lib/lesson-status';
-import { refuseIfLimited } from '@/lib/rate-limit';
 
 const createSchema = z.object({
   outline: z.string().trim().min(5, 'Write at least 5 characters.').max(500, 'Write at most 500 characters.'),
@@ -21,9 +20,6 @@ const listSchema = z.object({
 /** GET /api/lessons?q=&before= - a page of lessons, newest first */
 export async function GET(request: NextRequest) {
   try {
-    const refused = await refuseIfLimited(request, 'read');
-    if (refused) return refused;
-
     const query = listSchema.safeParse(Object.fromEntries(request.nextUrl.searchParams));
     if (!query.success) return NextResponse.json({ error: 'Invalid search.' }, { status: 400 });
 
@@ -36,7 +32,7 @@ export async function GET(request: NextRequest) {
 /** POST /api/lessons - create a lesson and start writing it */
 export async function POST(request: NextRequest) {
   try {
-    const refused = await refuseToSpend(request);
+    const refused = await refuseToSpend();
     if (refused) return refused;
 
     const input = createSchema.safeParse(await request.json().catch(() => null));
@@ -46,10 +42,6 @@ export async function POST(request: NextRequest) {
     if (!isTopicAllowed(outline)) {
       return NextResponse.json({ error: REFUSED_TEXT }, { status: 400 });
     }
-
-    // Last, so a request that was refused anyway does not use up the day.
-    const full = await refuseIfLimited(request, 'daily');
-    if (full) return full;
 
     const { id, title, updated_at } = await createLesson(`Lesson: ${outline.slice(0, 40)}...`, outline, lessonType);
     const status = await generateLesson(id, outline, lessonType, updated_at);
