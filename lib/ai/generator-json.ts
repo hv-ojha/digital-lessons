@@ -1,4 +1,3 @@
-import { Client } from 'langsmith';
 import { traceable } from 'langsmith/traceable';
 import type { LessonGenerationResult } from '@/types/lesson';
 import { validateFlexibleLesson, type LessonContentV2 } from '@/types/lesson-content-v2';
@@ -7,12 +6,12 @@ import { wrapUserInput } from './prompt-security';
 import { getSystemPrompt, getUserPrompt } from './prompts-creative';
 import { dropBadVisuals, findProblems, polish } from './lesson-quality';
 import { log } from '../observability/logger';
+import { sendTraces, tracer } from './tracing';
 
 const MAX_ATTEMPTS = 3;
-const client =
-  process.env.LANGCHAIN_TRACING_V2 === 'true'
-    ? new Client({ apiKey: process.env.LANGSMITH_API_KEY, apiUrl: process.env.LANGCHAIN_ENDPOINT || 'https://api.smith.langchain.com' })
-    : undefined;
+
+/** The AI, or its provider's safety filter, judged that this is not for children. */
+class RefusedError extends Error {}
 
 interface Job {
   outline: string;
@@ -21,14 +20,25 @@ interface Job {
   correlationId: string;
 }
 
-function parseLesson(text: string) {
+function parseLesson(text: string): ReturnType<typeof validateFlexibleLesson> & { refused?: boolean } {
   try {
-    const json = text.replace(/```json\s*\n?/g, '').replace(/```\s*$/g, '').trim();
-    return validateFlexibleLesson(dropBadVisuals(JSON.parse(json)));
+    const json = JSON.parse(text.replace(/```json\s*\n?/g, '').replace(/```\s*$/g, '').trim());
+    if (json?.type === 'refused') return { isValid: false, refused: true };
+    return validateFlexibleLesson(dropBadVisuals(json));
   } catch (error) {
     return { isValid: false, error: `Invalid JSON: ${(error as Error).message}` };
   }
 }
+
+/** Traced, so a reader can see why an answer was sent back. */
+const checkAnswer = traceable(
+  (text: string) => {
+    const { data, error, refused } = parseLesson(text);
+    // Read the problems before polishing, so the AI hears about the questions polishing would remove.
+    return { data, refused, problems: data ? findProblems(data) : [{ text: error ?? 'Invalid lesson', weight: 1 }] };
+  },
+  { name: 'check_answer', run_type: 'tool', client: tracer },
+);
 
 const cleanTitle = (title: string) =>
   title.replace(/\p{Extended_Pictographic}|\uFE0F|\u200D|^["'\s]+|[!"'\s]+$/gu, '').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Untitled lesson';
@@ -38,7 +48,7 @@ async function generateContent({ outline, lessonType, lessonId, correlationId }:
   let best: { lesson: LessonContentV2; flaws: number } | undefined;
 
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    const { text, truncated } = await callAI({
+    const { text, truncated, blocked } = await callAI({
       operation: 'lesson_content_generation',
       prompt: getUserPrompt(wrapUserInput(outline), lessonType, problem),
       systemPrompt: getSystemPrompt(),
@@ -53,13 +63,13 @@ async function generateContent({ outline, lessonType, lessonId, correlationId }:
       },
     }).catch((error) => {
       // A lesson with small flaws is in hand: better than failing because the AI went away while improving it.
-      if (best) return { text: '', truncated: false };
+      if (best) return { text: '', truncated: false, blocked: false };
       throw error;
     });
 
-    const { data, error } = parseLesson(text);
-    // Read the problems before polishing, so the AI hears about the questions polishing would remove.
-    const problems = data ? findProblems(data) : [{ text: error ?? 'Invalid lesson', weight: 1 }];
+    const { data, refused, problems } = await checkAnswer(text);
+    if (blocked || refused) throw new RefusedError(blocked ? 'by the provider' : 'by the AI');
+
     const lesson = data && polish(data);
     const flaws = problems.reduce((sum, { weight }) => sum + weight, 0);
 
@@ -74,8 +84,8 @@ async function generateContent({ outline, lessonType, lessonId, correlationId }:
   return best.lesson;
 }
 
-export const generateLessonJson = traceable(
-  async function generateLessonJson(outline: string, lessonType?: string, lessonId?: string): Promise<LessonGenerationResult> {
+const generate = traceable(
+  async function generate(outline: string, lessonType?: string, lessonId?: string): Promise<LessonGenerationResult> {
     const started = Date.now();
     const job: Job = { outline, lessonType, lessonId, correlationId: crypto.randomUUID() };
 
@@ -87,9 +97,19 @@ export const generateLessonJson = traceable(
       log('info', 'lesson_generated', { lessonId, correlationId: job.correlationId, type: content.type, duration: Date.now() - started });
       return { success: true, title, content: JSON.stringify(content), lessonType: content.type };
     } catch (error) {
+      if (error instanceof RefusedError) {
+        log('info', 'lesson_refused', { lessonId, correlationId: job.correlationId, reason: error.message });
+        return { success: false, retryable: false, refused: true };
+      }
       log('error', 'lesson_generation_failed', { lessonId, correlationId: job.correlationId, error, duration: Date.now() - started });
       return { success: false, retryable: error instanceof AICallError };
     }
   },
-  { name: 'generate_lesson', run_type: 'chain', client, tags: ['lesson-creation'] },
+  { name: 'generate_lesson', run_type: 'chain', client: tracer, tags: ['lesson-creation'] },
 );
+
+export async function generateLessonJson(outline: string, lessonType?: string, lessonId?: string): Promise<LessonGenerationResult> {
+  const result = await generate(outline, lessonType, lessonId);
+  await sendTraces();
+  return result;
+}

@@ -48,6 +48,22 @@ describe('AI model factory', () => {
   const good = { candidates: [{ content: { parts: [{ text: 'ok' }] }, finishReason: 'STOP' }] };
   const askGemini = (modelName = 'gemini-4-hydrogen') => new GeminiModelProvider('k', modelName).generateText({ prompt: 'p', systemPrompt: 's', config: {} });
 
+  it.each([
+    [{ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } }, true],
+    [{ candidates: [{ content: { parts: [] }, finishReason: 'SAFETY' }] }, true],
+    [{ candidates: [{ content: { parts: [{ text: 'a' }] }, finishReason: 'MAX_TOKENS' }] }, undefined],
+    [{ candidates: [{ content: { parts: [] }, finishReason: 'RECITATION' }] }, undefined],
+    [good, undefined],
+  ])('knows a blocked answer from another: %j', async (body, blocked) => {
+    const fetchMock = vi.fn<typeof fetch>(async () => reply(200, body));
+    vi.stubGlobal('fetch', fetchMock);
+    expect((await askGemini()).blocked).toBe(blocked);
+    const { safetySettings } = JSON.parse(String(fetchMock.mock.calls[0][1]!.body));
+    expect(safetySettings).toHaveLength(4);
+    expect(safetySettings[0].threshold).toBe('BLOCK_MEDIUM_AND_ABOVE');
+    vi.unstubAllGlobals();
+  });
+
   it.each([503, 429])('falls back to the lite model when the newest one answers %i', async (status) => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>(async (url) => (String(url).includes('lite') ? reply(200, good) : reply(status, { error: { code: status, message: 'busy' } }))));
     expect(await askGemini()).toMatchObject({ text: 'ok', model: 'gemini-3.5-flash-lite' });

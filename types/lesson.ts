@@ -41,4 +41,4 @@ export interface LessonPage {
 export type LessonGenerationResult =
   | { success: true; title: string; content: string; lessonType: string }
   /** retryable: the provider failed, so the same request may work later. */
-  | { success: false; retryable: boolean };
+  | { success: false; retryable: boolean; /** Not a topic for children, so never worth trying again. */ refused?: boolean };

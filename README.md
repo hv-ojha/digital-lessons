@@ -25,9 +25,9 @@ Run the files in `supabase/migrations/` in order, in the Supabase SQL editor.
 
 ## How it works
 
-1. `POST /api/lessons` checks the rate limit, the monthly budget and the topic, then stores the lesson as `generating`.
+1. `POST /api/lessons` checks the rate limits (per minute and per day), the monthly budget and the topic, then stores the lesson as `generating`.
 2. `lib/lesson-generation-service.ts` queues it to Inngest, or writes it inline in local development.
-3. `lib/ai/generator-json.ts` asks for the whole lesson in one request. `lib/ai/lesson-quality.ts` checks it: flawed answers are sent back up to twice with the reason, options are shuffled, and untrustworthy questions and visuals are dropped.
+3. `lib/ai/generator-json.ts` asks for the whole lesson in one request. `lib/ai/lesson-quality.ts` checks it: flawed answers are sent back up to twice with the reason, options are shuffled, and untrustworthy questions and visuals are dropped. The AI answers `refused` for topics that are not for children; such lessons are hidden and cannot be retried.
 4. The result is saved. The home page updates live, and the lesson page opens by itself.
 
 | Where | What |
@@ -36,6 +36,7 @@ Run the files in `supabase/migrations/` in order, in the Supabase SQL editor.
 | `lib/ai/prompts-creative.ts` | Lesson formats and prompts |
 | `types/diagram.ts` | What a diagram can say, and the names of all pictures. The AI never draws |
 | `components/journey/diagram.tsx`, `components/picture.tsx` | How diagrams and pictures look |
+| `lib/ai/tracing.ts` | LangSmith: every prompt, answer and reason for rejecting one |
 | `lib/ai/cost-tracker.ts` | Prices, spend and the budget stop |
 | `lib/api.ts` | Checks and errors shared by the API routes |
 | `lib/db/` | Every database read and write |

@@ -1,9 +1,11 @@
+import { traceable } from 'langsmith/traceable';
 import { aiCache } from './semantic-cache';
 import { calculateCost, recordCost } from './cost-tracker';
 import { checkInput, SECURITY_INSTRUCTIONS } from './prompt-security';
 import { getModelProvider } from './models/factory';
 import type { GenerationConfig, GenerationResponse } from './models/base';
 import { log } from '../observability/logger';
+import { tracer } from './tracing';
 
 /** The provider could not answer. Unlike a bad answer, trying again later may work. */
 export class AICallError extends Error {}
@@ -22,6 +24,13 @@ interface AICall {
   /** Answers that fail this are returned but not cached. */
   isCacheable?: (text: string) => boolean;
 }
+
+/** What was sent to the AI and what came back, exactly. */
+const ask = traceable(
+  (request: { model: string; systemPrompt: string; prompt: string }, config: GenerationConfig) =>
+    getModelProvider().generateText({ prompt: request.prompt, systemPrompt: request.systemPrompt, config }),
+  { name: 'ask_ai', run_type: 'llm', client: tracer },
+);
 
 /** Every AI call goes through here: security rules, cache, cost and logging in one place. */
 export async function callAI(call: AICall): Promise<GenerationResponse> {
@@ -44,7 +53,7 @@ export async function callAI(call: AICall): Promise<GenerationResponse> {
       log('info', 'ai_cache_hit', context);
       return hit;
     }
-    response = await provider.generateText({ prompt, systemPrompt, config: call.config });
+    response = await ask({ model: cacheKey.model, systemPrompt, prompt }, call.config);
   } catch (error) {
     log('error', 'ai_call_failed', { ...context, error, duration: Date.now() - started });
     throw new AICallError('AI provider call failed', { cause: error });
@@ -64,7 +73,8 @@ export async function callAI(call: AICall): Promise<GenerationResponse> {
   });
   log('info', 'ai_call_completed', { ...context, model: response.model, input, output, cached, cost, duration: Date.now() - started });
 
-  if (call.useCache && response.text && !response.truncated && (call.isCacheable?.(response.text) ?? true)) {
+  // The fallback model's answers are not kept: they would outlive the rush that made them necessary.
+  if (call.useCache && response.model === cacheKey.model && response.text && !response.truncated && (call.isCacheable?.(response.text) ?? true)) {
     await aiCache.set(prompt + systemPrompt, cacheKey, response);
   }
   return response;

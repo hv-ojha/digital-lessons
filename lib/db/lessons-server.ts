@@ -1,13 +1,13 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { fetchAll } from '@/lib/supabase/fetch-all';
-import { LESSON_FAILED, STALE_AFTER_MS } from '@/lib/lesson-status';
+import { LESSON_FAILED, REFUSED, REFUSED_TITLE, STALE_AFTER_MS } from '@/lib/lesson-status';
 import { log } from '@/lib/observability/logger';
 import { Lesson, LessonPage, LessonSchema } from '@/types/lesson';
 
 const PAGE_SIZE = 60;
 // Everything a card needs. `content` is large and only the lesson page uses it.
-const LIST_COLUMNS = 'id, title, outline, status, created_at, updated_at, lesson_type';
+const LIST_COLUMNS = 'id, title, outline, status, created_at, updated_at, lesson_type, error_message';
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 function check<T>({ data, error }: { data: T; error: { message: string } | null }, action: string) {
@@ -33,6 +33,8 @@ export async function getLessons({ q, before }: { q?: string; before?: string } 
   const supabase = await createClient();
   // One extra row tells us whether another page exists.
   let query = supabase.from('lessons').select(LIST_COLUMNS).order('created_at', { ascending: false }).limit(PAGE_SIZE + 1);
+  // Other children must not see it.
+  query = query.or(`error_message.is.null,error_message.neq.${REFUSED}`);
   if (before) query = query.lt('created_at', before);
   if (q) {
     // First escape LIKE wildcards, then quote the whole value for PostgREST.
@@ -66,13 +68,21 @@ export async function completeLesson(id: string, { title, content, lessonType }:
 }
 
 /** Only while generating, so an old attempt that fails late cannot hide a finished lesson. */
-export async function failLesson(id: string) {
+export async function failLesson(id: string, refused = false) {
   const supabase = await createAdminClient();
-  check(await supabase.from('lessons').update({ status: 'failed', error_message: LESSON_FAILED }).eq('id', id).eq('status', 'generating'), 'mark lesson failed');
+  const changes = refused ? { status: 'failed', error_message: REFUSED, title: REFUSED_TITLE } : { status: 'failed', error_message: LESSON_FAILED };
+  check(await supabase.from('lessons').update(changes).eq('id', id).eq('status', 'generating'), 'mark lesson failed');
 }
 
-/** Takes a failed or stale lesson. One conditional UPDATE, so of two simultaneous retries only one gets it. */
-export async function claimLessonForRetry(id: string): Promise<boolean> {
+/** False once the lesson is finished or a retry has taken it over. Claiming changes `updated_at`, which makes it the attempt's number. */
+export async function isCurrentAttempt(id: string, attempt: string): Promise<boolean> {
+  const supabase = await createAdminClient();
+  const data = check(await supabase.from('lessons').select('status, updated_at').eq('id', id).maybeSingle(), 'read attempt');
+  return data?.status === 'generating' && data.updated_at === attempt;
+}
+
+/** Takes a failed or stale lesson and returns the new attempt. One conditional UPDATE, so of two simultaneous retries only one gets it. */
+export async function claimLessonForRetry(id: string): Promise<string | null> {
   const supabase = await createAdminClient();
   const staleBefore = new Date(Date.now() - STALE_AFTER_MS).toISOString();
   const claimed = check(
@@ -81,8 +91,8 @@ export async function claimLessonForRetry(id: string): Promise<boolean> {
       .update({ status: 'generating', error_message: null })
       .eq('id', id)
       .or(`status.eq.failed,and(status.eq.generating,updated_at.lt.${staleBefore})`)
-      .select('id'),
+      .select('updated_at'),
     'claim lesson',
   );
-  return claimed?.length === 1;
+  return claimed?.length === 1 ? claimed[0].updated_at : null;
 }

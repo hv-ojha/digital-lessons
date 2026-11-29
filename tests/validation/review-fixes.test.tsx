@@ -77,6 +77,19 @@ describe('generation', () => {
     expect(h.modelText).toHaveBeenCalledTimes(3);
   });
 
+  it('does not keep what the fallback model wrote', async () => {
+    h.modelText.mockResolvedValueOnce({ ...reply(VALID), model: 'gemini-3.5-flash-lite' });
+    expect(await generateLessonJson('planets', 'quiz')).toMatchObject({ success: true });
+    expect(h.cacheSet).not.toHaveBeenCalled();
+  });
+
+  it.each([['the AI', reply('```json\n{"type":"refused"}\n```')], ['the provider', { ...reply(''), blocked: true }]])('a refusal by %s ends it at once, and is not kept', async (_, answer) => {
+    h.modelText.mockResolvedValue(answer);
+    expect(await generateLessonJson('planets', 'quiz')).toEqual({ success: false, retryable: false, refused: true });
+    expect(h.modelText).toHaveBeenCalledTimes(1);
+    expect(h.cacheSet).not.toHaveBeenCalled();
+  });
+
   it('#14 rejects empty lessons', () => {
     for (const c of [{ type: 'quiz', questions: [] }, { type: 'flashcard', cards: [] }, { type: 'math', problems: [] }, { type: 'flexible', format: 'mixed', sections: [] }])
       expect(validateFlexibleLesson({ title: 'T', ...c }).isValid, c.type).toBe(false);
@@ -95,12 +108,12 @@ describe('screens', () => {
     expect(screen.getAllByRole('radio').map((r) => r.getAttribute('aria-label')!.split(':')[0])).toEqual(['Sparky picks', 'Quiz', 'Flashcards', 'Math practice', 'Mixed lesson']);
   });
 
-  it('#8 says so when generation failed, and keeps the text', async () => {
-    vi.stubGlobal('fetch', async () => ({ ok: true, status: 201, json: async () => ({ status: 'failed' }) }));
+  it.each([['failed', /could not be written/], ['refused', /choose another topic/]])('#8 says so when generation %s, and keeps the text', async (status, message) => {
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 201, json: async () => ({ status }) }));
     render(<PostcardForm onPosted={() => {}} />);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'volcanoes' } });
     fireEvent.click(screen.getByText('Post lesson'));
-    await waitFor(() => expect(screen.getByText(/could not be written/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
     expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('volcanoes');
     vi.unstubAllGlobals();
   });
@@ -122,10 +135,16 @@ describe('screens', () => {
   it('#12 offers a retry when a lesson has been generating too long', () => {
     const lesson = { id: 'i', title: 'T', outline: 'o', status: 'generating' as const, created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' };
     const at = (min: number) => Date.parse(lesson.updated_at) + min * 60_000;
-    const { rerender } = render(<LessonCard lesson={lesson} now={at(9)} isRetrying={false} onRetry={() => {}} />);
+    const { rerender } = render(<LessonCard lesson={lesson} now={at(29)} isRetrying={false} onRetry={() => {}} />);
     expect(screen.queryByRole('button')).toBeNull();
-    rerender(<LessonCard lesson={lesson} now={at(11)} isRetrying={false} onRetry={() => {}} />);
+    rerender(<LessonCard lesson={lesson} now={at(31)} isRetrying={false} onRetry={() => {}} />);
     expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+  });
+
+  it('a refused lesson says so and cannot be retried', () => {
+    render(<LessonCard lesson={{ id: 'i', title: 'Not a Spark topic', outline: 'o', status: 'failed', error_message: 'refused', created_at: '2026-01-01', updated_at: '2026-01-01' }} now={0} isRetrying={false} onRetry={() => {}} />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText(/choose another topic/)).toBeTruthy();
   });
 
   it('#20 keeps the stamp colours from the collection', async () => {

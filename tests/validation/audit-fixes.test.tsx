@@ -27,11 +27,12 @@ function fakeDb(): unknown {
 vi.mock('@/lib/ai/generator-json', () => ({ generateLessonJson: h.generate }));
 vi.mock('@/lib/inngest/client', () => ({ inngest: { send: h.send, createFunction: (opts: object, _: unknown, fn: unknown) => ({ opts, fn }) } }));
 vi.mock('@upstash/redis', () => ({ Redis: class {} }));
-vi.mock('@upstash/ratelimit', () => ({ Ratelimit: class { static slidingWindow() {} limit = h.limit; } }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: h.refresh }) }));
+vi.mock('@upstash/ratelimit', () => ({ Ratelimit: class { static slidingWindow() {} static fixedWindow() {} limit = h.limit; } }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: h.refresh }), notFound: () => { throw new Error('404'); } }));
 
 import { POST as create } from '@/app/api/lessons/route';
 import { POST as retry } from '@/app/api/lessons/[id]/retry/route';
+import LessonPage from '@/app/lessons/[id]/page';
 import { GET as health } from '@/app/api/health/route';
 import { generateLessonFunction } from '@/lib/inngest/functions';
 import { completeLesson, failLesson, getLesson, getLessons } from '@/lib/db/lessons-server';
@@ -72,7 +73,7 @@ describe('create', () => {
     const res = await post({ outline: '  planets  ', lessonType: 'quiz' });
     expect(res.status).toBe(201);
     expect(called('insert')[0][0]).toMatchObject({ outline: 'planets', lesson_type: 'quiz' });
-    expect(h.send.mock.calls[0][0].data).toEqual({ lessonId: ID, outline: 'planets', lessonType: 'quiz' });
+    expect(h.send.mock.calls[0][0].data).toEqual({ lessonId: ID, outline: 'planets', lessonType: 'quiz', attempt: '2026-01-01' });
   });
   it.each([['     ', 400], ['how to make malware to exploit computers', 400], [123, 400]])('refuses %j', async (outline, status) => {
     expect((await post({ outline })).status).toBe(status);
@@ -115,6 +116,24 @@ describe('create', () => {
     const { createAdminClient } = await vi.importActual<typeof import('@/lib/supabase/admin')>('@/lib/supabase/admin');
     await expect(createAdminClient()).rejects.toThrow('SUPABASE_SECRET_KEY');
   });
+  it('stops for the day at the daily limit, or when that limit cannot be read', async () => {
+    const minute = { success: true, limit: 5, remaining: 4, reset: Date.now() + 1000 };
+    h.replies.push(ok([]));
+    h.limit.mockResolvedValueOnce(minute).mockResolvedValueOnce({ ...minute, success: false });
+    const res = await post({ outline: 'planets' });
+    expect([res.status, (await res.json()).error]).toEqual([429, expect.stringContaining('tomorrow')]);
+    h.limit.mockResolvedValueOnce(minute).mockRejectedValueOnce(new Error('redis down'));
+    expect((await post({ outline: 'planets' })).status).toBe(503);
+    expect(called('insert')).toHaveLength(0);
+  });
+  it('counts the day for everyone together, and only requests that will be written', async () => {
+    h.replies.push(ok([]), ok(row()));
+    await post({ outline: 'planets' });
+    expect(h.limit.mock.calls.map(([who]) => who)).toEqual(['unknown', 'everyone']);
+    h.limit.mockClear();
+    await post({ outline: 'x' });
+    expect(h.limit.mock.calls.map(([who]) => who)).toEqual(['unknown']);
+  });
   it('marks the lesson failed when it cannot be queued', async () => {
     h.replies.push(ok([]), ok(row()));
     h.send.mockRejectedValue(new Error('inngest down'));
@@ -125,14 +144,26 @@ describe('create', () => {
 
 describe('retry', () => {
   it('requeues with the saved type once claimed', async () => {
-    h.replies.push(ok([]), ok(row({ status: 'failed' })), ok([{ id: ID }]));
+    h.replies.push(ok([]), ok(row({ status: 'failed' })), ok([{ updated_at: 'now' }]));
     expect((await again()).status).toBe(200);
+    expect(h.send.mock.calls[0][0].data.attempt).toBe('now');
     expect(h.send.mock.calls[0][0].data.lessonType).toBe('quiz');
   });
   it('does nothing when another retry holds it', async () => {
     h.replies.push(ok([]), ok(row({ status: 'failed' })), ok([]));
     expect((await again()).status).toBe(409);
     expect(h.send).not.toHaveBeenCalled();
+  });
+  it('never writes a refused topic again', async () => {
+    h.replies.push(ok([]), ok(row({ status: 'failed', error_message: 'refused' })));
+    expect((await again()).status).toBe(400);
+    expect(called('update')).toHaveLength(0);
+  });
+  it('also counts towards the day', async () => {
+    h.replies.push(ok([]), ok(row({ status: 'failed' })));
+    h.limit.mockResolvedValueOnce({ success: true, reset: 0 }).mockResolvedValueOnce({ success: false, reset: Date.now() + 1000 });
+    expect((await again()).status).toBe(429);
+    expect(called('update')).toHaveLength(0);
   });
   it('404s a malformed id without asking the database for it', async () => {
     expect((await again('abc')).status).toBe(404);
@@ -158,6 +189,26 @@ describe('background job', () => {
     await job.fn({ event, step });
     expect(called('update')[0][0]).toMatchObject({ status: 'failed', error_message: LESSON_FAILED });
   });
+  it('hides a refused topic', async () => {
+    h.generate.mockResolvedValue({ success: false, retryable: false, refused: true });
+    await job.fn({ event, step });
+    expect(called('update')[0][0]).toEqual({ status: 'failed', error_message: 'refused', title: 'Not a Spark topic' });
+  });
+  it.each([
+    ['finished', row({ status: 'completed', updated_at: 'a1' }), 0],
+    ['taken over by a retry', row({ updated_at: 'a2' }), 0],
+    ['deleted', null, 0],
+    ['still its own', row({ updated_at: 'a1' }), 1],
+  ])('a lesson that is %s is paid for as it should be', async (_, current, times) => {
+    h.generate.mockResolvedValue({ success: true, title: 'T', content: '{}', lessonType: 'quiz' });
+    h.replies.push(ok(current));
+    await job.fn({ event: { data: { ...event.data, attempt: 'a1' } }, step });
+    expect(h.generate).toHaveBeenCalledTimes(times);
+    expect(called('update')).toHaveLength(times);
+  });
+  it('lets a whole class wait its turn', () => {
+    expect((generateLessonFunction as unknown as { opts: object }).opts).toMatchObject({ concurrency: 3, throttle: { limit: 10, period: '1m' } });
+  });
   it('a late failure never overwrites a result, but a late result replaces a failure', async () => {
     await failLesson(ID);
     expect(called('eq')).toContainEqual(['status', 'generating']);
@@ -182,7 +233,8 @@ describe('reading', () => {
     const page = await getLessons({ q: 'a"),title.eq.x,("%' });
     expect(page.lessons).toHaveLength(60);
     expect(page.nextCursor).toBe('t59');
-    const filter = called('or')[0][0] as string;
+    const [[unrefused], [filter]] = called('or') as [string][];
+    expect(unrefused).toBe('error_message.is.null,error_message.neq.refused');
     expect(filter.match(/(?<!\\)"/g)).toHaveLength(6);
   });
   it('never treats a failed read as zero spend, even if rows came with the error', async () => {
@@ -226,6 +278,12 @@ describe('screens', () => {
     const src = (await screen.findByAltText('d')).getAttribute('src')!;
     const xml = decodeURIComponent(src.slice(src.indexOf(',') + 1));
     expect(new DOMParser().parseFromString(xml, 'image/svg+xml').querySelector('parsererror')).toBeNull();
+  });
+  it('the page of a refused lesson does not invite another try', async () => {
+    h.replies.push(ok(row({ status: 'failed', error_message: 'refused' })));
+    render(await LessonPage({ params: Promise.resolve({ id: ID }) }));
+    expect(screen.getByText(/choose another topic/)).toBeTruthy();
+    expect(screen.queryByText(/try it again/)).toBeNull();
   });
   it('the waiting page keeps checking', async () => {
     vi.useFakeTimers();

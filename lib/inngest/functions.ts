@@ -1,6 +1,6 @@
 import { generateLessonJson } from '@/lib/ai/generator-json';
 import { getMonthSpend, monthlyBudget } from '@/lib/ai/cost-tracker';
-import { failLesson } from '@/lib/db/lessons-server';
+import { failLesson, isCurrentAttempt } from '@/lib/db/lessons-server';
 import { saveResult } from '@/lib/lesson-generation-service';
 import { log } from '@/lib/observability/logger';
 import { inngest } from './client';
@@ -10,19 +10,25 @@ export const generateLessonFunction = inngest.createFunction(
     id: 'generate-lesson',
     name: 'Generate Lesson Content',
     retries: 2,
+    // A whole class posting at once waits its turn, instead of using up the AI's limits together.
+    concurrency: 3,
+    throttle: { limit: 10, period: '1m', burst: 10 },
     // Runs once, after the last retry.
     onFailure: async ({ event }) => failLesson(event.data.event.data.lessonId),
   },
   { event: 'lesson/generate.requested' },
   async ({ event, step }) => {
-    const { lessonId, outline, lessonType } = event.data;
+    const { lessonId, outline, lessonType, attempt } = event.data;
 
     // Separate steps, so a failed save does not pay for the AI again.
     const result = await step.run('generate', async () => {
+      // Checked on every try: a queue can be slow, and nobody should pay for the same lesson twice.
+      if (attempt && !(await isCurrentAttempt(lessonId, attempt))) return null;
       const generated = await generateLessonJson(outline, lessonType ?? undefined, lessonId);
       if (!generated.success && generated.retryable) throw new Error('AI provider unavailable');
       return generated;
     });
+    if (!result) return { lessonId, skipped: true };
     await step.run('save', () => saveResult(lessonId, result));
 
     return { lessonId, success: result.success };

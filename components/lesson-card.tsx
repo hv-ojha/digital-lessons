@@ -5,7 +5,7 @@ import Link, { useLinkStatus } from 'next/link';
 import { Loader2, RotateCcw } from 'lucide-react';
 import { Lesson } from '@/types/lesson';
 import { langOf } from '@/lib/lang';
-import { isStale, LESSON_FAILED } from '@/lib/lesson-status';
+import { isStale, LESSON_FAILED, REFUSED, REFUSED_TEXT } from '@/lib/lesson-status';
 import type { Mark } from '@/lib/marks';
 import { Postmark, pressRun, Stamp, STAMPS, toStampType } from './stamp';
 import { Sparky } from './sparky';
@@ -42,6 +42,7 @@ export const LessonCard = memo(function LessonCard({ lesson, mark, now, isRetryi
     );
   }
 
+  const refused = lesson.error_message === REFUSED;
   const failed = (lesson.status === 'failed' || isStale(lesson, now)) && !isRetrying;
   return (
     <div>
@@ -52,7 +53,7 @@ export const LessonCard = memo(function LessonCard({ lesson, mark, now, isRetryi
             {!failed && <Loader2 className="h-4 w-4 animate-spin" />}
             {failed ? 'Returned to sender' : 'In the post'}
           </p>
-          {failed && (
+          {failed && !refused && (
             <button type="button" onClick={() => onRetry(lesson.id)} className="btn btn-quiet mt-4 px-3">
               <RotateCcw className="h-4 w-4" /> Try again
             </button>
@@ -60,7 +61,7 @@ export const LessonCard = memo(function LessonCard({ lesson, mark, now, isRetryi
         </div>
       </div>
       {title}
-      <p className="mt-1 line-clamp-2 text-sm text-muted">{failed ? LESSON_FAILED : date}</p>
+      <p className="mt-1 line-clamp-2 text-sm text-muted">{refused ? REFUSED_TEXT : failed ? LESSON_FAILED : date}</p>
     </div>
   );
 });

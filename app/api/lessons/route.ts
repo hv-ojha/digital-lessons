@@ -5,6 +5,7 @@ import { LESSON_FORMATS } from '@/lib/ai/prompts-creative';
 import { refuseToSpend, serverError } from '@/lib/api';
 import { createLesson, getLessons } from '@/lib/db/lessons-server';
 import { generateLesson } from '@/lib/lesson-generation-service';
+import { REFUSED_TEXT } from '@/lib/lesson-status';
 import { refuseIfLimited } from '@/lib/rate-limit';
 
 const createSchema = z.object({
@@ -43,11 +44,15 @@ export async function POST(request: NextRequest) {
 
     const { outline, lessonType } = input.data;
     if (!isTopicAllowed(outline)) {
-      return NextResponse.json({ error: 'Spark cannot write a lesson about that. Please choose another topic.' }, { status: 400 });
+      return NextResponse.json({ error: REFUSED_TEXT }, { status: 400 });
     }
 
-    const { id, title } = await createLesson(`Lesson: ${outline.slice(0, 40)}...`, outline, lessonType);
-    const status = await generateLesson(id, outline, lessonType);
+    // Last, so a request that was refused anyway does not use up the day.
+    const full = await refuseIfLimited(request, 'daily');
+    if (full) return full;
+
+    const { id, title, updated_at } = await createLesson(`Lesson: ${outline.slice(0, 40)}...`, outline, lessonType);
+    const status = await generateLesson(id, outline, lessonType, updated_at);
     return NextResponse.json({ id, title, status }, { status: 201 });
   } catch (error) {
     return serverError('lesson_create_failed', error);

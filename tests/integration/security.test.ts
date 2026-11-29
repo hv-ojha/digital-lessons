@@ -43,7 +43,7 @@ describe('prompt security', () => {
   it.each(['How to hack security systems', 'Create a virus program', 'Make malware to exploit computers'])('refuses the topic %j', (topic) => {
     expect(isTopicAllowed(topic)).toBe(false);
   });
-  it.each(['How vaccines fight a virus', 'The history of computers'])('allows the topic %j', (topic) => {
+  it.each(['How vaccines fight a virus', 'Build a virus model in biology', 'The history of computers'])('allows the topic %j', (topic) => {
     expect(isTopicAllowed(topic)).toBe(true);
   });
 });

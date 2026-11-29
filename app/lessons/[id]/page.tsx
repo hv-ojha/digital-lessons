@@ -3,7 +3,7 @@ import { getLesson } from '@/lib/db/lessons-server';
 import { JsonLessonRenderer } from '@/components/json-lesson-renderer';
 import { validateLessonContent } from '@/types/lesson-content';
 import { validateFlexibleLesson } from '@/types/lesson-content-v2';
-import { isStale, LESSON_FAILED } from '@/lib/lesson-status';
+import { isStale, LESSON_FAILED, REFUSED, REFUSED_TEXT, REFUSED_TITLE } from '@/lib/lesson-status';
 import { siteUrl } from '@/lib/site-url';
 import { LessonWaiting } from '@/components/lesson-waiting';
 import { Notice } from '@/components/notice';
@@ -84,6 +84,8 @@ export default async function LessonPage({
   if (!lesson) {
     notFound();
   }
+
+  if (lesson.error_message === REFUSED) return <Notice mood="sad" title={REFUSED_TITLE} text={REFUSED_TEXT} />;
 
   // Deciding "stuck" needs the current time, and this page renders per request.
   if (lesson.status === 'failed' || isStale(lesson, Date.now())) {

@@ -14,6 +14,8 @@ export interface GenerationResponse {
   tokensUsed: { input: number; output: number; cached: number };
   /** The provider stopped before the answer was complete. */
   truncated: boolean;
+  /** The provider's safety filter refused. Asking again would not help. */
+  blocked?: boolean;
 }
 
 export abstract class AIModelProvider {

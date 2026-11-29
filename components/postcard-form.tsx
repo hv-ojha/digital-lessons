@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { LessonFormat } from '@/lib/ai/prompts-creative';
+import { REFUSED_TEXT } from '@/lib/lesson-status';
 import { Postmark, Stamp, STAMPS } from './stamp';
 
 const MIN = 5;
@@ -45,6 +46,7 @@ export function PostcardForm({ onPosted }: { onPosted: () => void }) {
       if (!response.ok) {
         throw new Error(body.error || 'The lesson could not be posted. Try again.');
       }
+      if (body.status === 'refused') throw new Error(REFUSED_TEXT);
       // Local mode answers 201 even when generation failed.
       if (body.status === 'failed') throw new Error('The lesson could not be written. Try again, or change the topic.');
       setOutline('');
